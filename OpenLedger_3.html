@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OpenLedger — SMB Accounting</title>
+<style>
+  :root{
+    --ink:#12211d; --ink-2:#3a4a44; --muted:#7c8b85;
+    --paper:#f6f4ee; --surface:#ffffff; --line:#e2e0d7;
+    --accent:#0f6f5c; --accent-soft:#e4f0ec;
+    --dr:#8a3324; --cr:#1d5c4a;
+    --warn:#9a6a12; --warn-soft:#f6edd7;
+    --shadow:0 1px 2px rgba(18,33,29,.06),0 8px 24px rgba(18,33,29,.05);
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);color:var(--ink);background:var(--paper);font-size:14px;line-height:1.45}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:13px}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+
+  /* Shell */
+  .topbar{display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--ink);color:#eef3f0;position:sticky;top:0;z-index:20}
+  .brand{font-weight:700;letter-spacing:-.02em;font-size:16px;display:flex;align-items:center;gap:8px}
+  .brand .dot{width:9px;height:9px;border-radius:2px;background:var(--accent);display:inline-block}
+  .brand small{font-weight:500;color:#9fb4ac;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+  .topbar .spacer{flex:1}
+  .entsel{display:flex;align-items:center;gap:8px;background:#1c322c;border:1px solid #2b463e;border-radius:8px;padding:4px 6px}
+  .entsel select{background:transparent;border:none;color:#eef3f0;font-weight:600;padding:4px 6px;outline:none}
+  .entsel select option{color:#12211d}
+  .basis-pill{display:inline-flex;border:1px solid #2b463e;border-radius:8px;overflow:hidden}
+  .basis-pill button{background:#1c322c;color:#9fb4ac;border:none;padding:5px 12px;font-size:12px;font-weight:600}
+  .basis-pill button.on{background:var(--accent);color:#fff}
+  .tb-badge{font-family:var(--mono);font-size:12px;padding:5px 10px;border-radius:8px;font-weight:600}
+  .tb-ok{background:var(--accent-soft);color:var(--accent)}
+  .tb-bad{background:#f7e0da;color:var(--dr)}
+  .ghost-btn{background:#1c322c;color:#eef3f0;border:1px solid #2b463e;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600}
+  .ghost-btn:hover{background:#24413a}
+
+  nav.tabs{display:flex;gap:2px;padding:0 14px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto}
+  nav.tabs button{background:none;border:none;padding:13px 15px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+  nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+  nav.tabs button:hover{color:var(--ink)}
+
+  main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
+  .view{display:none}.view.on{display:block}
+
+  h2.title{font-size:19px;font-weight:700;letter-spacing:-.02em;margin-bottom:3px}
+  .sub{color:var(--muted);font-size:12.5px;margin-bottom:18px;max-width:70ch}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+  .card-h{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);background:#fbfaf6}
+  .card-h h3{font-size:13.5px;font-weight:700}
+  .card-h .spacer{flex:1}
+  .card-b{padding:16px}
+  .card-b.flush{padding:0}
+
+  table{width:100%;border-collapse:collapse}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-weight:600;background:#fbfaf6}
+  td{padding:8px 12px;border-bottom:1px solid #f0efe8;font-size:13px;vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fbfaf6}
+  .r{text-align:right}
+  .tag{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:20px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+  .tag.a{background:#e7f0ff;color:#2456b8}.tag.l{background:#fdeede;color:#a5641a}
+  .tag.e{background:#efe7fb;color:#6b3fb0}.tag.r{background:#e2f3ea;color:#1d7a4d}.tag.x{background:#f9e6e2;color:#9a3b2a}
+
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:8px 15px;font-size:13px;font-weight:600}
+  .btn:hover{background:#0c5c4c}
+  .btn.sm{padding:5px 11px;font-size:12px}
+  .btn.sec{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+  .btn.sec:hover{background:#fbfaf6}
+  .btn.danger{background:var(--surface);color:var(--dr);border:1px solid #eccbc4}
+  .btn.link{background:none;color:var(--accent);border:none;padding:4px;font-weight:600;font-size:12px}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{background:var(--surface);color:var(--muted);border:none;border-right:1px solid var(--line);padding:5px 11px;font-size:12px;font-weight:600}
+  .seg button:last-child{border-right:none}
+  .seg button.on{background:var(--accent-soft);color:var(--accent)}
+  .seg button:hover:not(.on){background:#fbfaf6;color:var(--ink)}
+
+  input[type=text],input[type=number],input[type=date],select,textarea{
+    border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:var(--surface);width:100%;outline:none;color:var(--ink)}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  label.fld{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;margin-bottom:4px}
+  .grid{display:grid;gap:12px}
+  .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+  .stat{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  .stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+  .stat .v{font-size:22px;font-weight:700;font-family:var(--mono)}
+  .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+
+  .empty{text-align:center;padding:34px 20px;color:var(--muted)}
+  .empty b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+
+  /* statement lines */
+  .stmt-row{display:grid;grid-template-columns:30px 92px 1fr 110px 190px 150px;gap:9px;align-items:center;padding:8px 12px;border-bottom:1px solid #f0efe8}
+  .inline-actions{flex-wrap:wrap}
+  .stmt-row .desc{font-size:13px}
+  .stmt-row select{padding:5px 7px}
+  .pill{font-size:10.5px;padding:2px 8px;border-radius:20px;font-weight:600}
+  .pill.new{background:var(--warn-soft);color:var(--warn)}
+  .pill.posted{background:var(--accent-soft);color:var(--accent)}
+  .pill.matched{background:#e7f0ff;color:#2456b8}
+
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(18,33,29,.4);z-index:50;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+  .modal-bg.on{display:flex}
+  .modal{background:var(--surface);border-radius:14px;max-width:640px;width:100%;box-shadow:0 20px 60px rgba(18,33,29,.3);overflow:hidden}
+  .modal-h{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;background:#fbfaf6}
+  .modal-h h3{font-size:15px;font-weight:700;flex:1}
+  .modal-b{padding:18px;max-height:64vh;overflow:auto}
+  .modal-f{padding:13px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;background:#fbfaf6}
+  .x{background:none;border:none;font-size:20px;color:var(--muted);line-height:1}
+
+  .je-line{display:grid;grid-template-columns:1fr 110px 110px 30px;gap:8px;margin-bottom:7px;align-items:center}
+  .je-tot{display:flex;justify-content:flex-end;gap:24px;padding-top:8px;border-top:1px solid var(--line);font-family:var(--mono);font-size:13px;font-weight:600}
+
+  .fin-line{display:flex;justify-content:space-between;padding:5px 0;font-size:13px}
+  .fin-line.head{font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.05em;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:6px;margin:14px 0 4px}
+  .fin-line.total{font-weight:700;border-top:1.5px solid var(--ink);margin-top:6px;padding-top:8px}
+  .fin-line.sub{padding-left:14px;color:var(--ink-2)}
+  .fin-line .num{font-family:var(--mono)}
+  .neg{color:var(--dr)}
+
+  .hint{background:var(--accent-soft);border:1px solid #cbe3db;border-radius:9px;padding:10px 13px;font-size:12.5px;color:var(--ink-2);margin-bottom:14px;display:flex;gap:9px}
+  .hint b{color:var(--accent)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:500;opacity:0;transition:.25s;z-index:99;box-shadow:var(--shadow)}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{background:var(--dr)}
+  .inline-actions{display:flex;gap:6px;justify-content:flex-end}
+  textarea.csv{min-height:120px;font-family:var(--mono);font-size:12px;resize:vertical}
+  .dropzone{border:1.5px dashed var(--line);border-radius:10px;padding:22px 16px;text-align:center;cursor:pointer;background:#fbfaf6;transition:border-color .12s,background .12s}
+  .dropzone:hover{border-color:#8fae9f;background:#f6faf7}
+  .dropzone.drag{border-color:var(--accent,#1f6d4e);background:#eef6f0}
+  .dropzone .dz-icon{font-size:22px;line-height:1;color:#5f7d6f;margin-bottom:6px}
+  .dropzone .dz-main{font-weight:600;font-size:13px}
+  .dropzone .dz-main .mini{font-weight:400;display:inline}
+  .mini{font-size:11px;color:var(--muted)}
+  @media(max-width:720px){
+    .statgrid,.g4{grid-template-columns:1fr 1fr}.g2,.g3{grid-template-columns:1fr}
+    .stmt-row{grid-template-columns:1fr 1fr;gap:6px}
+    main{padding:16px 12px 80px}
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span>OpenLedger <small>SMB</small></div>
+  <div class="entsel">
+    <select id="entPicker" onchange="switchEntity(this.value)"></select>
+    <button class="x" style="color:#9fb4ac" title="Manage entities" onclick="openEntityModal()">⚙</button>
+  </div>
+  <div class="basis-pill" id="basisPill">
+    <button data-b="accrual" onclick="setBasis('accrual')">Accrual</button>
+    <button data-b="cash" onclick="setBasis('cash')">Cash</button>
+  </div>
+  <div class="entsel" title="Fiscal year — calendar year ending 31 Dec">
+    <span class="mini" style="color:#9fb4ac">FY</span>
+    <select id="fyPicker" onchange="setFY(this.value)"></select>
+  </div>
+  <div class="spacer"></div>
+  <div class="tb-badge" id="tbBadge">Dr = Cr</div>
+  <button class="ghost-btn" onclick="exportData()">Export</button>
+  <button class="ghost-btn" onclick="document.getElementById('importFile').click()">Import</button>
+  <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+</div>
+
+<nav class="tabs" id="tabs"></nav>
+<main id="main"></main>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   OpenLedger — zero-dependency SMB accounting engine
+   Data persists via window.storage (Claude runtime) with a
+   graceful in-memory fallback + JSON export/import for portability.
+============================================================ */
+
+const A_TYPES=['Asset','Liability','Equity','Revenue','Expense'];
+const CF=['Operating','Investing','Financing','—'];
+
+/* ---------- persistence ---------- */
+const KEY='openledger:v1';
+let S=null; // full state
+async function load(){
+  let ok=false;
+  try{ if(window.storage){ const r=await window.storage.get(KEY); if(r&&r.value){S=JSON.parse(r.value);ok=true;} } }catch(e){}
+  if(!ok){ try{ const ls=localStorage.getItem(KEY); if(ls){S=JSON.parse(ls);ok=true;} }catch(e){} }
+  if(!ok){ S=seed(); await save(); return; }
+  let ch=false;(S.entities||[]).forEach(e=>{ if(normalizeEntityDates(e))ch=true; }); // migrate legacy non-ISO dates to ISO
+  if(ch)await save();
+}
+async function save(){
+  try{ if(window.storage){ await window.storage.set(KEY, JSON.stringify(S)); } }catch(e){}
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+}
+function uid(){return Math.random().toString(36).slice(2,9)}
+
+/* ---------- seed / defaults ---------- */
+function defaultCOA(){
+  const a=(code,name,type,subtype,cf,normal,flags={})=>({code,name,type,subtype,cashflow:cf,normal,...flags});
+  return [
+    a('1000','Cash on Hand','Asset','Current Asset','Operating','Dr',{cash:true}),
+    a('1010','Bank — Checking','Asset','Current Asset','Operating','Dr',{cash:true}),
+    a('1020','Bank — Savings','Asset','Current Asset','Operating','Dr',{cash:true}),
+    a('1100','Accounts Receivable','Asset','Current Asset','Operating','Dr'),
+    a('1200','Prepaid Expenses','Asset','Current Asset','Operating','Dr'),
+    a('1300','Inventory','Asset','Current Asset','Operating','Dr'),
+    a('1500','Property & Equipment','Asset','Non-Current Asset','Investing','Dr'),
+    a('1510','Accumulated Depreciation','Asset','Non-Current Asset','Investing','Cr',{contra:true}),
+    a('2000','Accounts Payable','Liability','Current Liability','Operating','Cr'),
+    a('2100','Accrued Liabilities','Liability','Current Liability','Operating','Cr'),
+    a('2200','Credit Card Payable','Liability','Current Liability','Operating','Cr',{card:true}),
+    a('2300','Sales Tax Payable','Liability','Current Liability','Operating','Cr'),
+    a('2400','Payroll Liabilities','Liability','Current Liability','Operating','Cr'),
+    a('2500','Deferred Revenue','Liability','Current Liability','Operating','Cr'),
+    a('2700','Notes Payable','Liability','Non-Current Liability','Financing','Cr'),
+    a('3000','Owner / Share Capital','Equity','Equity','Financing','Cr'),
+    a('3100','Owner Draws / Distributions','Equity','Equity','Financing','Dr'),
+    a('3200','Retained Earnings','Equity','Equity','—','Cr'),
+    a('4000','Sales Revenue','Revenue','Revenue','Operating','Cr'),
+    a('4100','Service Revenue','Revenue','Revenue','Operating','Cr'),
+    a('4900','Other Income','Revenue','Revenue','Operating','Cr'),
+    a('5000','Cost of Goods Sold','Expense','COGS','Operating','Dr'),
+    a('6000','Advertising & Marketing','Expense','Operating Expense','Operating','Dr'),
+    a('6100','Bank & Merchant Fees','Expense','Operating Expense','Operating','Dr'),
+    a('6200','Insurance','Expense','Operating Expense','Operating','Dr'),
+    a('6300','Meals & Entertainment','Expense','Operating Expense','Operating','Dr'),
+    a('6400','Office Supplies','Expense','Operating Expense','Operating','Dr'),
+    a('6500','Rent & Lease','Expense','Operating Expense','Operating','Dr'),
+    a('6600','Repairs & Maintenance','Expense','Operating Expense','Operating','Dr'),
+    a('6700','Salaries & Wages','Expense','Operating Expense','Operating','Dr'),
+    a('6800','Software & Subscriptions','Expense','Operating Expense','Operating','Dr'),
+    a('6900','Travel','Expense','Operating Expense','Operating','Dr'),
+    a('7000','Utilities','Expense','Operating Expense','Operating','Dr'),
+    a('7100','Professional Fees','Expense','Operating Expense','Operating','Dr'),
+    a('7200','Depreciation Expense','Expense','Operating Expense','Operating','Dr',{noncash:true}),
+    a('7900','Other Expense','Expense','Operating Expense','Operating','Dr'),
+  ];
+}
+function defaultRules(){
+  return [
+    {q:'stripe',acct:'4000'},{q:'shopify',acct:'4000'},{q:'square',acct:'4000'},
+    {q:'aws',acct:'6800'},{q:'google',acct:'6800'},{q:'microsoft',acct:'6800'},{q:'adobe',acct:'6800'},{q:'zoom',acct:'6800'},
+    {q:'uber',acct:'6900'},{q:'delta',acct:'6900'},{q:'hotel',acct:'6900'},{q:'airbnb',acct:'6900'},
+    {q:'staples',acct:'6400'},{q:'amazon',acct:'6400'},
+    {q:'starbucks',acct:'6300'},{q:'restaurant',acct:'6300'},{q:'doordash',acct:'6300'},
+    {q:'facebook',acct:'6000'},{q:'meta',acct:'6000'},{q:'linkedin ads',acct:'6000'},
+    {q:'payroll',acct:'6700'},{q:'gusto',acct:'6700'},{q:'adp',acct:'6700'},
+    {q:'rent',acct:'6500'},{q:'insurance',acct:'6200'},
+    {q:'electric',acct:'7000'},{q:'utility',acct:'7000'},{q:'comcast',acct:'7000'},
+    {q:'bank fee',acct:'6100'},{q:'interest charge',acct:'6100'},{q:'wire fee',acct:'6100'},
+  ];
+}
+function newEntity(name,basis){
+  return {id:uid(),name,basis:basis||'accrual',currency:'USD',fy:new Date().getFullYear(),dateFmt:'MM/DD/YYYY',
+    accounts:defaultCOA(),opening:[],journals:[],bank:[],rules:defaultRules(),periods:[],
+    customers:[],vendors:[],invoices:[],bills:[]};
+}
+function seed(){
+  const e=newEntity('Demo Co (Sample)','accrual');
+  e.fy=2026; // opening TB below is the prior-year close as of 31 Dec 2025
+  // sample opening TB
+  e.opening=[
+    {acct:'1010',dr:25000,cr:0},{acct:'1100',dr:12000,cr:0},{acct:'1500',dr:40000,cr:0},
+    {acct:'1510',dr:0,cr:8000},{acct:'2000',dr:0,cr:9000},{acct:'2700',dr:0,cr:20000},
+    {acct:'3000',dr:0,cr:30000},{acct:'3200',dr:0,cr:10000},
+  ];
+  e.customers=[{id:uid(),name:'Northwind Traders',terms:'Net 30'},{id:uid(),name:'Contoso Ltd',terms:'Net 15'}];
+  e.vendors=[{id:uid(),name:'Office Supplies Ltd',terms:'Net 30'},{id:uid(),name:'CloudHost Inc',terms:'Net 14'}];
+  return {entities:[e],active:e.id,tab:'dashboard'};
+}
+
+/* ---------- helpers ---------- */
+function ent(){return S.entities.find(e=>e.id===S.active)}
+function acctOf(code){return ent().accounts.find(a=>a.code===code)}
+/* Canonicalise an account's type to one of Asset/Liability/Equity/Revenue/Expense.
+   No-op for charts that already use the canonical words; maps common QuickBooks/Xero
+   synonyms (Income, Cost of Goods Sold, Bank, Credit Card, Accounts Receivable, …) so
+   financial logic works on any imported chart. */
+function acctClass(a){
+  if(!a)return '';
+  const t=String(a.type||'').toLowerCase().trim();
+  if(t==='asset')return 'Asset';if(t==='liability')return 'Liability';if(t==='equity')return 'Equity';
+  if(t==='revenue')return 'Revenue';if(t==='expense')return 'Expense';
+  if(/income|revenue|sales|turnover/.test(t))return 'Revenue';
+  if(/expense|expenditure|cogs|cost of goods|cost of sales|overhead/.test(t))return 'Expense';
+  if(/equity|capital|retained|reserve|owner|drawing|distribution/.test(t))return 'Equity';
+  if(/payable|liabilit|credit\s*card|loan|note|debt|borrow|accru|deferred|unearned/.test(t))return 'Liability';
+  if(/asset|bank|cash|receivable|inventory|stock|prepaid|fixed|equipment|property|deposit|goodwill|intangible/.test(t))return 'Asset';
+  return a.normal==='Cr'?'Liability':'Asset';
+}
+function isRev(a){return acctClass(a)==='Revenue'}
+function isExp(a){return acctClass(a)==='Expense'}
+function isPLacct(a){const c=acctClass(a);return c==='Revenue'||c==='Expense'}
+function isBSacct(a){const c=acctClass(a);return c==='Asset'||c==='Liability'||c==='Equity'}
+function fmt(n){const v=Math.round((n||0)*100)/100;const s=v<0?'-':'';const x=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return s+x}
+function fmtP(n){return (n<0?'(':'')+Math.abs(Math.round((n||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+(n<0?')':'')}
+function r2(n){return Math.round((n||0)*100)/100}
+/* ---------- dates ----------
+   Internally dates are stored ISO (YYYY-MM-DD). parseYMD accepts ISO, D/M/Y or M/D/Y
+   (2- or 4-digit year); ambiguous cases use the entity's chosen format as the hint.
+   fmtDate renders a stored date in the entity's display format. */
+function dateFmtOf(){return (ent()&&ent().dateFmt)||'MM/DD/YYYY';}
+function parseYMD(str,hint){
+  if(!str)return null;str=String(str).trim();let m;
+  if(m=str.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))return {y:+m[1],m:+m[2],d:+m[3]};
+  if(m=str.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/)){
+    let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let dd,mm;
+    if(a>12){dd=a;mm=b;}else if(b>12){mm=a;dd=b;}                 // unambiguous
+    else{if(String(hint||dateFmtOf()).slice(0,2)==='DD'){dd=a;mm=b;}else{mm=a;dd=b;}} // ambiguous → hint
+    if(mm<1||mm>12||dd<1||dd>31)return null;return {y,m:mm,d:dd};
+  }
+  const t=new Date(str);if(!isNaN(t.getTime()))return {y:t.getFullYear(),m:t.getMonth()+1,d:t.getDate()};
+  return null;
+}
+function toISO(str,hint){const p=parseYMD(str,hint);if(!p)return null;return p.y+'-'+String(p.m).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');}
+// Normalise any stored date to ISO for reliable string comparison (legacy data may be non-ISO).
+function isoOf(d){return toISO(d)||String(d||'');}
+// One-time migration: rewrite any non-ISO dates on an entity's records to ISO.
+function normalizeEntityDates(e){
+  const hint=e.dateFmt||'MM/DD/YYYY';let ch=false;
+  const fixD=(o,k)=>{ if(o&&o[k]){const i=toISO(o[k],hint); if(i&&i!==o[k]){o[k]=i;ch=true;} } };
+  (e.journals||[]).forEach(o=>fixD(o,'date'));
+  (e.bank||[]).forEach(o=>fixD(o,'date'));
+  [...(e.invoices||[]),...(e.bills||[])].forEach(d=>{fixD(d,'date');fixD(d,'due');(d.payments||[]).forEach(p=>fixD(p,'date'));});
+  return ch;
+}
+function fmtDate(str){
+  const p=parseYMD(str);if(!p)return str||'';
+  const dd=String(p.d).padStart(2,'0'),mm=String(p.m).padStart(2,'0'),yy=String(p.y);
+  const f=dateFmtOf();
+  if(f==='DD/MM/YYYY')return dd+'/'+mm+'/'+yy;
+  if(f==='YYYY-MM-DD')return yy+'-'+mm+'-'+dd;
+  if(f==='DD-MMM-YYYY'){const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return dd+'-'+M[p.m-1]+'-'+yy;}
+  return mm+'/'+dd+'/'+yy;
+}
+function setDateFmt(v){ent().dateFmt=v;save();render();toast('Date format: '+v);}
+
+/* ---------- CORE: trial balance ----------
+   Signed balance per account (Dr positive, Cr negative in "natural" space).
+   basis='cash' recognises only journals that touch a cash/bank account.  */
+function isCashJE(j){
+  return j.lines.some(l=>{const a=acctOf(l.acct);return a&&(a.cash||a.card)});
+}
+function computeBalances(basis){
+  const e=ent();
+  const bal=openingBalances(); // starting position, incl. the Retained Earnings balancing plug
+  e.journals.forEach(j=>{
+    if(basis==='cash' && !isCashJE(j)) return; // cash basis filter
+    j.lines.forEach(l=>{ if(bal[l.acct]===undefined)bal[l.acct]=0; bal[l.acct]+=(l.dr||0)-(l.cr||0); });
+  });
+  return bal; // signed: >0 debit, <0 credit
+}
+/* Retained Earnings account used to absorb the opening balancing figure. Prefers the
+   standard 3200; falls back to a named/any equity account. */
+function reAcct(){
+  const e=ent();
+  return e.accounts.find(a=>a.code==='3200')
+    || e.accounts.find(a=>acctClass(a)==='Equity'&&/retain|accumulat/i.test(a.name||''))
+    || e.accounts.find(a=>acctClass(a)==='Equity');
+}
+/* Signed (Dr-positive) net of the opening lines as entered. A non-zero value is the
+   opening Retained Earnings that must be carried forward to make the balance sheet tie. */
+function openingSignedSum(){
+  const e=ent(); let s=0; e.opening.forEach(o=>{ s+=(o.dr||0)-(o.cr||0); });
+  return Math.round(s*100)/100;
+}
+// Amount posted to Retained Earnings to balance the opening TB (signed, Dr-positive).
+function openingPlug(){ return -openingSignedSum(); }
+// Net of any P&L lines in the opening TB, signed (Dr+). Negative = prior-year profit.
+// This is closed to Retained Earnings; P&L accounts never carry as opening balances.
+function openingPLNet(){
+  const e=ent(); const bal={};
+  e.opening.forEach(o=>{ const a=acctOf(o.acct); if(a&&isPLacct(a)){ bal[o.acct]=(bal[o.acct]||0)+(o.dr||0)-(o.cr||0); } });
+  let s=0; Object.values(bal).forEach(v=>s+=v); return Math.round(s*100)/100;
+}
+// opening-only balances (for cash-flow movement). Prior-year P&L is closed to Retained
+// Earnings (net income); any remaining imbalance is plugged to RE as the balancing figure.
+function openingBalances(){
+  const e=ent(); const bal={}; e.accounts.forEach(a=>bal[a.code]=0);
+  e.opening.forEach(o=>{ if(bal[o.acct]===undefined)bal[o.acct]=0; bal[o.acct]+=(o.dr||0)-(o.cr||0); });
+  const re=reAcct();
+  // close prior-year P&L into Retained Earnings; P&L does not carry forward as opening
+  if(re){
+    let plNet=0;
+    e.accounts.forEach(a=>{ if(isPLacct(a) && Math.abs(bal[a.code])>.005){ plNet+=bal[a.code]; bal[a.code]=0; } });
+    if(Math.abs(plNet)>.005){ if(bal[re.code]===undefined)bal[re.code]=0; bal[re.code]+=plNet; }
+  }
+  // residual balancing figure (any remaining opening imbalance) → Retained Earnings
+  const plug=openingPlug();
+  if(re&&Math.abs(plug)>.005){ if(bal[re.code]===undefined)bal[re.code]=0; bal[re.code]+=plug; }
+  return bal;
+}
+
+// Signed (Dr+) balance of one account counting only entries dated on/before isoDate
+// (blank isoDate = all). Used by bank reconciliation "as of statement date".
+function ledgerAsOf(code,isoDate){
+  const e=ent();let bal=openingBalances()[code]||0;
+  e.journals.forEach(j=>{ if(isoDate && isoOf(j.date)>isoDate)return; j.lines.forEach(l=>{ if(l.acct===code)bal+=(l.dr||0)-(l.cr||0); }); });
+  return Math.round(bal*100)/100;
+}
+/* ---------- reporting period ----------
+   Cumulative balances up to a date, and movement within a date range, so the GL,
+   Trial Balance and Financial Statements can be run for any period. */
+function balAsOf(basis,toDate){
+  const e=ent();const bal=openingBalances();
+  e.journals.forEach(j=>{ if(basis==='cash'&&!isCashJE(j))return; if(toDate&&isoOf(j.date)>toDate)return;
+    j.lines.forEach(l=>{ if(bal[l.acct]===undefined)bal[l.acct]=0; bal[l.acct]+=(l.dr||0)-(l.cr||0); }); });
+  return bal;
+}
+function balBeforeDate(basis,fromDate){
+  const e=ent();const bal=openingBalances();
+  e.journals.forEach(j=>{ if(basis==='cash'&&!isCashJE(j))return; if(fromDate&&isoOf(j.date)>=fromDate)return;
+    j.lines.forEach(l=>{ if(bal[l.acct]===undefined)bal[l.acct]=0; bal[l.acct]+=(l.dr||0)-(l.cr||0); }); });
+  return bal;
+}
+function periodMovement(basis,from,to){
+  const c=balAsOf(basis,to),o=balBeforeDate(basis,from),m={};
+  ent().accounts.forEach(a=>{m[a.code]=r2((c[a.code]||0)-(o[a.code]||0));});
+  return m;
+}
+function periodOf(){
+  const fy=curFY(),p=window._period;
+  if(p&&p.from&&p.to)return {from:p.from,to:p.to};
+  return {from:fy+'-01-01',to:fy+'-12-31'};
+}
+function setPeriod(from,to){window._period={from,to};render();}
+function periodBar(){
+  const {from,to}=periodOf();const fy=curFY();
+  const pr=(l,f,t)=>`<button class="${(from===f&&to===t)?'on':''}" onclick="setPeriod('${f}','${t}')">${l}</button>`;
+  return `<div class="row" style="margin-bottom:14px;gap:12px;align-items:end">
+    <div class="seg">
+      ${pr('Full year',fy+'-01-01',fy+'-12-31')}${pr('Q1',fy+'-01-01',fy+'-03-31')}${pr('Q2',fy+'-04-01',fy+'-06-30')}${pr('Q3',fy+'-07-01',fy+'-09-30')}${pr('Q4',fy+'-10-01',fy+'-12-31')}
+    </div>
+    <div><label class="fld">From</label><input type="date" value="${from}" onchange="setPeriod(this.value,'${to}')"></div>
+    <div><label class="fld">To</label><input type="date" value="${to}" onchange="setPeriod('${from}',this.value)"></div>
+    <div class="mini" style="align-self:center">${fmtDate(from)} → ${fmtDate(to)}</div>
+  </div>`;
+}
+/* net income (signed): revenue(cr,-) + expense(dr,+) => -(rev)+exp ; NI = rev-exp */
+function netIncome(bal){
+  const e=ent(); let ni=0;
+  e.accounts.forEach(a=>{
+    if(isRev(a)) ni += -bal[a.code];   // credit balance -> income
+    if(isExp(a)) ni -= bal[a.code];     // debit balance -> expense
+  });
+  return ni;
+}
+
+/* ---------- render shell ---------- */
+const TABS=[
+  ['dashboard','Dashboard'],['coa','Chart of Accounts'],['opening','Opening TB'],
+  ['statements','Bank & Cards'],['ar','Receivables'],['ap','Payables'],
+  ['journals','Journal Entries'],['close','Month-End Close'],
+  ['gl','General Ledger'],['tb','Trial Balance'],['reports','Financial Statements']
+];
+function renderTabs(){
+  document.getElementById('tabs').innerHTML=TABS.map(([id,l])=>
+    `<button class="${S.tab===id?'on':''}" onclick="go('${id}')">${l}</button>`).join('');
+}
+function go(tab){S.tab=tab;save();render()}
+function render(){
+  if(!ent()){S.active=S.entities[0]?.id;}
+  renderEntPicker();renderBasis();renderFY();renderTBBadge();renderTabs();
+  const v={dashboard:vDashboard,coa:vCOA,opening:vOpening,statements:vStatements,
+    ar:vAR,ap:vAP,journals:vJournals,close:vClose,gl:vGL,tb:vTB,reports:vReports}[S.tab]||vDashboard;
+  document.getElementById('main').innerHTML=v();
+  if(window._after){window._after();window._after=null;}
+}
+function renderEntPicker(){
+  document.getElementById('entPicker').innerHTML=S.entities.map(e=>
+    `<option value="${e.id}" ${e.id===S.active?'selected':''}>${e.name}</option>`).join('');
+}
+function renderBasis(){
+  const b=ent()?.basis||'accrual';
+  document.querySelectorAll('#basisPill button').forEach(btn=>btn.classList.toggle('on',btn.dataset.b===b));
+}
+function renderTBBadge(){
+  const bal=computeBalances(ent()?.basis||'accrual');
+  let dr=0,cr=0;Object.values(bal).forEach(v=>{if(v>0)dr+=v;else cr+=-v;});
+  const diff=Math.round((dr-cr)*100)/100;
+  const el=document.getElementById('tbBadge');
+  if(Math.abs(diff)<0.005){el.className='tb-badge tb-ok';el.textContent='Dr = Cr  ✓';}
+  else{el.className='tb-badge tb-bad';el.textContent='Out of balance '+fmt(diff);}
+}
+function switchEntity(id){S.active=id;window._stmtAcct=undefined;window._recBal=undefined;window._recDate=undefined;window._period=undefined;window._selTxn={};save();render()}
+function setBasis(b){ent().basis=b;save();render();toast('Basis: '+b)}
+/* ---------- fiscal year ---------- */
+function curFY(){const e=ent();return (e&&e.fy)?e.fy:new Date().getFullYear();}
+function renderFY(){
+  const cur=curFY();const now=new Date().getFullYear();const years=[];
+  for(let y=now-4;y<=now+2;y++)years.push(y);
+  if(!years.includes(cur)){years.push(cur);years.sort((a,b)=>a-b);}
+  const el=document.getElementById('fyPicker');
+  if(el)el.innerHTML=years.map(y=>`<option value="${y}" ${y===cur?'selected':''}>${y}</option>`).join('');
+}
+function setFY(y){ent().fy=+y;window._period=undefined;save();render();toast('Fiscal year: '+y);}
+
+/* ============================================================
+   VIEWS
+============================================================ */
+function vDashboard(){
+  const e=ent();const bal=computeBalances(e.basis);
+  const ni=netIncome(bal);
+  let cash=0;e.accounts.forEach(a=>{if(a.cash)cash+=bal[a.code]});
+  const newTx=e.bank.filter(t=>t.status==='new').length;
+  const unposted=e.bank.filter(t=>t.status!=='posted').length;
+  const arOut=r2((e.invoices||[]).reduce((s,d)=>s+docOut(d),0));
+  const arOverdue=r2((e.invoices||[]).filter(d=>docOut(d)>.005&&daysOverdue(d.due)>0).reduce((s,d)=>s+docOut(d),0));
+  const apOut=r2((e.bills||[]).reduce((s,d)=>s+docOut(d),0));
+  const apOverdue=r2((e.bills||[]).filter(d=>docOut(d)>.005&&daysOverdue(d.due)>0).reduce((s,d)=>s+docOut(d),0));
+  let assets=0,liab=0;e.accounts.forEach(a=>{const c=acctClass(a);if(c==='Asset')assets+=bal[a.code];if(c==='Liability')liab+=-bal[a.code]});
+  return `
+  <h2 class="title">${e.name}</h2>
+  <div class="sub">${e.basis==='cash'?'Cash':'Accrual'} basis · ${e.currency} · ${e.accounts.length} accounts · ${e.journals.length} journal entries</div>
+  <div class="statgrid">
+    <div class="stat"><span class="k">Cash & Bank</span><span class="v">${fmt(cash)}</span></div>
+    <div class="stat"><span class="k">Net Income (period)</span><span class="v ${ni<0?'neg':''}">${fmt(ni)}</span></div>
+    <div class="stat"><span class="k">Total Assets</span><span class="v">${fmt(assets)}</span></div>
+    <div class="stat"><span class="k">Total Liabilities</span><span class="v">${fmt(liab)}</span></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><div class="card-h"><h3>Workflow</h3></div><div class="card-b">
+      <div class="hint"><span>▸</span><div>Recommended order: <b>Chart of Accounts → Opening TB → Bank & Cards → Month-End Close → Financial Statements</b>. Every posting flows to the Trial Balance automatically.</div></div>
+      <ol style="padding-left:18px;line-height:2;font-size:13px">
+        <li>Review the <a class="btn link" onclick="go('coa')">Chart of Accounts</a> and adjust account metadata.</li>
+        <li>Import the <a class="btn link" onclick="go('opening')">Opening Trial Balance</a>.</li>
+        <li>Upload and categorise <a class="btn link" onclick="go('statements')">Bank & Card statements</a>.</li>
+        <li>Post <a class="btn link" onclick="go('close')">Month-End Close</a> entries.</li>
+        <li>Generate <a class="btn link" onclick="go('reports')">Financial Statements</a>.</li>
+      </ol>
+    </div></div>
+    <div class="card"><div class="card-h"><h3>Attention</h3></div><div class="card-b">
+      ${newTx?`<div class="fin-line"><span>Uncategorised transactions</span><b class="num">${newTx}</b></div>`:''}
+      ${unposted?`<div class="fin-line"><span>Statement lines not yet posted</span><b class="num">${unposted}</b></div>`:''}
+      ${arOut>.005?`<div class="fin-line"><span>Receivables outstanding${arOverdue>.005?` <span class="tag x">${fmt(arOverdue)} overdue</span>`:''}</span><b class="num">${fmt(arOut)}</b></div>`:''}
+      ${apOut>.005?`<div class="fin-line"><span>Payables outstanding${apOverdue>.005?` <span class="tag x">${fmt(apOverdue)} overdue</span>`:''}</span><b class="num">${fmt(apOut)}</b></div>`:''}
+      ${(!newTx&&!unposted&&arOut<=.005&&apOut<=.005)?`<div class="mini">No open items. Statements are fully posted.</div>`:''}
+      <div style="margin-top:12px" class="mini">Cash-basis view recognises only entries that touch a cash or card account. Switch basis in the top bar to compare.</div>
+    </div></div>
+  </div>`;
+}
+
+/* ---------- Chart of Accounts ---------- */
+function vCOA(){
+  const e=ent();
+  const rows=e.accounts.slice().sort((a,b)=>a.code.localeCompare(b.code)).map(a=>{
+    const cls={Asset:'a',Liability:'l',Equity:'e',Revenue:'r',Expense:'x'}[acctClass(a)];
+    return `<tr>
+      <td class="mono">${a.code}</td>
+      <td>${a.name} ${a.cash?'<span class="mini">· cash</span>':''}${a.card?'<span class="mini">· card</span>':''}${a.contra?'<span class="mini">· contra</span>':''}</td>
+      <td><span class="tag ${cls}">${a.type}</span></td>
+      <td class="mini">${a.subtype}</td>
+      <td class="mini">${a.cashflow}</td>
+      <td class="mono">${a.normal}</td>
+      <td class="inline-actions"><button class="btn link" onclick="editAccount('${a.code}')">Edit</button></td>
+    </tr>`;}).join('');
+  return `
+  <h2 class="title">Chart of Accounts</h2>
+  <div class="sub">The COA is the architecture, not a list. Each account carries the metadata — type, statement classification, cash-flow section, normal balance — that lets the three statements build themselves from the trial balance.</div>
+  <div class="card"><div class="card-h"><h3>Accounts</h3><div class="spacer"></div>
+    <button class="btn sm sec" onclick="importCOA()">Import CSV</button>
+    <button class="btn sm" onclick="editAccount()">Add account</button></div>
+    <div class="card-b flush"><table>
+      <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>BS / P&L class</th><th>Cash-flow</th><th>Normal</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div></div>`;
+}
+function editAccount(code){
+  const e=ent();const a=code?acctOf(code):{code:'',name:'',type:'Expense',subtype:'Operating Expense',cashflow:'Operating',normal:'Dr'};
+  openModal(`Account ${code||'(new)'}`,`
+    <div class="grid g2">
+      <div><label class="fld">Code</label><input id="ac-code" type="text" value="${a.code}" ${code?'readonly':''}></div>
+      <div><label class="fld">Name</label><input id="ac-name" type="text" value="${a.name}"></div>
+      <div><label class="fld">Type</label><select id="ac-type" onchange="_typeChanged()">${A_TYPES.map(t=>`<option ${a.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+      <div><label class="fld">Statement class</label><input id="ac-sub" type="text" value="${a.subtype}"></div>
+      <div><label class="fld">Cash-flow section</label><select id="ac-cf">${CF.map(c=>`<option ${a.cashflow===c?'selected':''}>${c}</option>`).join('')}</select></div>
+      <div><label class="fld">Normal balance</label><select id="ac-nb"><option ${a.normal==='Dr'?'selected':''}>Dr</option><option ${a.normal==='Cr'?'selected':''}>Cr</option></select></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label class="mini"><input type="checkbox" id="ac-cash" ${a.cash?'checked':''} style="width:auto"> Cash / bank account</label>
+      <label class="mini"><input type="checkbox" id="ac-card" ${a.card?'checked':''} style="width:auto"> Credit-card liability</label>
+      <label class="mini"><input type="checkbox" id="ac-nc" ${a.noncash?'checked':''} style="width:auto"> Non-cash (e.g. depreciation)</label>
+    </div>`,
+    [code?`<button class="btn danger" onclick="delAccount('${code}')">Delete</button>`:'',
+     `<button class="btn sec" onclick="closeModal()">Cancel</button>`,
+     `<button class="btn" onclick="saveAccount('${code||''}')">Save</button>`]);
+}
+function saveAccount(orig){
+  const g=id=>document.getElementById(id);
+  const code=g('ac-code').value.trim();
+  if(!code||!g('ac-name').value.trim())return toast('Code and name required',true);
+  const e=ent();
+  const rec={code,name:g('ac-name').value.trim(),type:g('ac-type').value,subtype:g('ac-sub').value.trim(),
+    cashflow:g('ac-cf').value,normal:g('ac-nb').value,cash:g('ac-cash').checked,card:g('ac-card').checked,noncash:g('ac-nc').checked};
+  if(orig){const i=e.accounts.findIndex(x=>x.code===orig);e.accounts[i]=rec;}
+  else{if(acctOf(code))return toast('Code already exists',true);e.accounts.push(rec);}
+  // if created from the Bank & Cards "+" flow, assign it to that transaction and return there
+  if(!orig && window._catFor){const t=e.bank.find(x=>x.id===window._catFor);if(t&&!rec.cash)t.suggest=code;window._catFor=null;S.tab='statements';}
+  save();closeModal();render();toast('Account saved');
+}
+function delAccount(code){
+  const e=ent();
+  const used=e.opening.some(o=>o.acct===code)||e.journals.some(j=>j.lines.some(l=>l.acct===code));
+  if(used)return toast('Account is in use — cannot delete',true);
+  e.accounts=e.accounts.filter(a=>a.code!==code);save();closeModal();render();toast('Deleted');
+}
+function importCOA(){
+  openModal('Import Chart of Accounts',`
+    <div class="mini" style="margin-bottom:10px">Import a CSV with columns <b>code, name, type, subtype, cashflow, normal</b>. A header row is detected and skipped automatically. <b>Replaces</b> the current chart of accounts.</div>
+    ${_dropBlock('coa','coa-csv','code,name,type,subtype,cashflow,normal&#10;1010,Bank — Checking,Asset,Current Asset,Operating,Dr')}`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn" onclick="doImportCOA()">Import</button>`]);
+  _wireDrop('coa','coa-csv');
+}
+function doImportCOA(){
+  const lines=document.getElementById('coa-csv').value.trim().split(/\n+/).filter(Boolean);
+  const out=[];let skip=0;
+  for(const ln of lines){const p=splitCSV(ln);if(p.length<3||!p[0].trim()){skip++;continue;}
+    out.push({code:p[0].trim(),name:p[1].trim(),type:p[2].trim(),subtype:(p[3]||'').trim(),cashflow:(p[4]||'—').trim(),normal:(p[5]||'Dr').trim()});}
+  if(!out.length)return toast('No valid rows found — check the file has code,name,type,…',true);
+  ent().accounts=out;save();closeModal();render();toast(out.length+' accounts imported'+(skip?(' · '+skip+' skipped'):''));
+}
+
+/* ---------- Opening TB ---------- */
+function vOpening(){
+  const e=ent();
+  const re=reAcct();
+  const isPL=code=>{const a=acctOf(code);return a&&isPLacct(a);};
+  // net of prior-year P&L that closes to Retained Earnings (signed Dr+; negative = profit)
+  const plNet=openingPLNet();            // signed
+  const niCredit=r2(-plNet);             // net income as a credit to RE (positive = profit)
+  const plug=openingPlug();              // residual balancing figure (signed Dr+)
+  const plugDr=plug>0?plug:0, plugCr=plug<0?-plug:0;
+  const hasPlug=Math.abs(plug)>.005 && !!re;
+  const hasPL=Math.abs(plNet)>.005 && !!re;
+  // Effective carried-forward totals (BS lines + RE closing rows; P&L excluded).
+  let dr=0,cr=0;
+  e.opening.forEach(o=>{ if(!isPL(o.acct)){ dr+=o.dr||0; cr+=o.cr||0; } });
+  if(hasPL){ if(niCredit>0)cr+=niCredit; else dr+=-niCredit; }
+  if(hasPlug){ dr+=plugDr; cr+=plugCr; }
+  const diff=r2(dr-cr);
+  const rows=e.opening.map((o,i)=>{const a=acctOf(o.acct);const pl=isPL(o.acct);
+    return `<tr${pl?' style="color:var(--muted)"':''}>
+      <td class="mono">${o.acct}</td>
+      <td>${a?a.name:'<span class="neg">unknown</span>'}${pl?' <span class="tag l">closed to RE</span>':''}</td>
+      <td class="num">${o.dr?fmt(o.dr):''}</td><td class="num">${o.cr?fmt(o.cr):''}</td>
+      <td class="inline-actions"><button class="btn link" onclick="delOpening(${i})">Remove</button></td></tr>`;}).join('');
+  const niRow = hasPL ? `<tr style="background:#fbfaf6">
+      <td class="mono">${re.code}</td>
+      <td>${re.name} <span class="tag">prior-year P&amp;L closed</span></td>
+      <td class="num">${niCredit<0?fmt(-niCredit):''}</td><td class="num">${niCredit>0?fmt(niCredit):''}</td>
+      <td class="mini">net income → RE</td></tr>` : '';
+  const plugRow = hasPlug ? `<tr style="background:#fbfaf6">
+      <td class="mono">${re.code}</td>
+      <td>${re.name} <span class="tag l">balancing figure</span></td>
+      <td class="num">${plugDr?fmt(plugDr):''}</td><td class="num">${plugCr?fmt(plugCr):''}</td>
+      <td class="mini">residual → RE</td></tr>` : '';
+  const noRe = (Math.abs(plNet)>.005||Math.abs(plug)>.005) && !re;
+  return `
+  <h2 class="title">Opening Trial Balance — as of 31 Dec ${curFY()-1}</h2>
+  <div class="sub">The prior-year closing trial balance, carried forward as the opening position for FY ${curFY()}. You can upload a full TB including P&L — profit &amp; loss accounts do not carry as opening balances; their net (prior-year net income) is closed to Retained Earnings. Only balance sheet accounts carry forward.</div>
+  ${hasPL?`<div class="hint"><span>▸</span><div>Prior-year P&L nets to <b>${fmt(niCredit)}</b> ${niCredit>=0?'profit':'loss'}, closed to <b>${re.name} (${re.code})</b>. P&L accounts open FY ${curFY()} at zero.</div></div>`:''}
+  ${hasPlug?`<div class="hint" style="background:var(--warn-soft);border-color:#e6d3a3"><span>!</span><div>After closing P&L, the opening balances are still out by <b>${fmt(plug)}</b>, carried to ${re.name} as a balancing figure. A non-zero residual usually means a missing or mis-keyed line — reconcile it to the prior-year accounts.</div></div>`:''}
+  ${noRe?`<div class="hint" style="background:var(--warn-soft);border-color:#e6d3a3"><span>!</span><div>No equity account exists to absorb prior-year earnings. Add a Retained Earnings (equity) account so the net can be carried forward.</div></div>`:''}
+  <div class="card"><div class="card-h"><h3>Balances</h3><div class="spacer"></div>
+    <button class="btn sm sec" onclick="importOpening()">Import CSV</button>
+    <button class="btn sm" onclick="addOpening()">Add line</button></div>
+    <div class="card-b flush"><table>
+      <thead><tr><th>Code</th><th>Account</th><th class="r">Debit</th><th class="r">Credit</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="5" class="empty"><b>No opening balances</b>Import or add lines to begin.</td></tr>'}${niRow}${plugRow}</tbody>
+      <tfoot><tr style="font-weight:700;background:#fbfaf6"><td colspan="2">Carried forward ${(hasPL||hasPlug)?'<span class="mini">(P&L closed to RE)</span>':''}</td>
+        <td class="num">${fmt(dr)}</td><td class="num">${fmt(cr)}</td>
+        <td>${Math.abs(diff)<.005?'<span class="tag">balanced</span>':'<span class="tag l">Δ '+fmt(diff)+'</span>'}</td></tr></tfoot>
+    </table></div></div>`;
+}
+function addOpening(){
+  const e=ent();const opts=e.accounts.map(a=>`<option value="${a.code}">${a.code} — ${a.name}</option>`).join('');
+  openModal('Add opening balance',`
+    <div><label class="fld">Account</label><select id="op-acct">${opts}</select>
+      <div class="mini" style="margin-top:4px">Balance sheet accounts carry forward; any P&L balance is closed to Retained Earnings.</div></div>
+    <div class="grid g2" style="margin-top:10px">
+      <div><label class="fld">Debit</label><input id="op-dr" type="number" step="0.01" value="0"></div>
+      <div><label class="fld">Credit</label><input id="op-cr" type="number" step="0.01" value="0"></div>
+    </div>`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn" onclick="saveOpening()">Add</button>`]);
+}
+function saveOpening(){
+  const acct=document.getElementById('op-acct').value;
+  const dr=+document.getElementById('op-dr').value||0,cr=+document.getElementById('op-cr').value||0;
+  if(!dr&&!cr)return toast('Enter a debit or credit',true);
+  ent().opening.push({acct,dr,cr});save();closeModal();render();toast('Added');
+}
+function delOpening(i){ent().opening.splice(i,1);save();render();}
+function importOpening(){
+  openModal('Import Opening TB',`
+    <div class="mini" style="margin-bottom:10px">Import a CSV with columns <b>code, debit, credit</b>. A header row is detected and skipped automatically. Appends to existing lines. You can import a full trial balance including P&L — P&L balances are closed to Retained Earnings and do not carry forward. Unknown codes are skipped.</div>
+    ${_dropBlock('op','op-csv','code,debit,credit&#10;1010,25000,0&#10;4000,0,90000&#10;6000,50000,0')}`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn" onclick="doImportOpening()">Import</button>`]);
+  _wireDrop('op','op-csv');
+}
+function doImportOpening(){
+  const lines=document.getElementById('op-csv').value.trim().split(/\n+/).filter(Boolean);const e=ent();let n=0,pl=0;const bad=[];
+  for(const ln of lines){const p=splitCSV(ln);if(p.length<2||!p[0].trim())continue;
+    const code=p[0].trim();const a=acctOf(code);if(!a){bad.push(code);continue;}
+    const dr=parseFloat((p[1]||'').replace(/[^0-9.\-]/g,''))||0;
+    const cr=parseFloat((p[2]||'').replace(/[^0-9.\-]/g,''))||0;
+    e.opening.push({acct:code,dr,cr});n++;                       // P&L kept; closed to RE at balance time
+    if(isPLacct(a))pl++;}
+  if(!n)return toast('No matching accounts found — check codes exist in the chart of accounts',true);
+  save();closeModal();render();
+  toast(n+' lines imported'+(pl?(' · '+pl+' P&L closed to RE'):'')+(bad.length?(' · '+bad.length+' unknown skipped'):''));
+}
+
+/* ---------- Bank & Cards ---------- */
+function vStatements(){
+  const e=ent();
+  const accts=e.accounts.filter(a=>a.cash||a.card);
+  // The selected statement account is held in a global that persists across entity
+  // switches. Validate it belongs to THIS entity before trusting it; otherwise fall
+  // back to the first available bank/card account.
+  let cur=window._stmtAcct;
+  if(!accts.some(a=>a.code===cur)) cur=accts[0]?.code;
+  window._stmtAcct=cur;
+  const txns=e.bank.filter(t=>t.acct===cur);
+  // Live-refresh suggestions for unposted, non-manual lines from the current learned
+  // model, so they always reflect the latest categorised history (no manual re-run).
+  const _model=buildModel();let _chg=false;
+  txns.forEach(t=>{ if(t.status!=='posted' && t.suggestSrc!=='manual'){
+    const s=suggestForSrc(t.desc,_model,cur);const ns=s.acct||(t.amount>0?'4000':'7900');const nsrc=s.acct?s.src:'default';
+    if(t.suggest!==ns||t.suggestSrc!==nsrc){t.suggest=ns;t.suggestSrc=nsrc;_chg=true;}
+  }});
+  if(_chg)save();
+  const catDatalist=`<datalist id="catlist">${e.accounts.filter(a=>a.code!==cur).map(a=>`<option value="${a.code}">${a.code} — ${a.name}${(a.cash||a.card)?' (transfer)':''}</option>`).join('')}</datalist>`;
+  const sel=window._selTxn||(window._selTxn={});
+  const openN=txns.filter(t=>t.status!=='posted').length, postedN=txns.filter(t=>t.status==='posted').length;
+  const filt=window._stmtFilter||'all';
+  const viewTxns=txns.filter(stmtVisible);
+  const rows=viewTxns.map(t=>{
+    const posted=t.status==='posted';
+    const catA=acctOf(t.suggest);
+    const srcTag=t.suggestSrc==='learned'?'<span class="pill matched" title="Suggested from your categorised history">learned</span>'
+      :t.suggestSrc==='rule'?'<span class="pill new" title="Matched a keyword rule">rule</span>'
+      :t.suggestSrc==='manual'?'<span class="pill posted">manual</span>':'';
+    return `<div class="stmt-row">
+      <label style="display:flex;align-items:center;justify-content:center"><input type="checkbox" style="width:auto" onchange="txnSel('${t.id}',this.checked)" ${sel[t.id]?'checked':''}></label>
+      <div class="mono mini">${fmtDate(t.date)}</div>
+      <div class="desc">${t.desc}</div>
+      <div class="num ${t.amount<0?'neg':''}">${fmt(t.amount)}</div>
+      <div>${posted?(t.matched?`<span class="mini">⇄ matched → ${(e.journals.find(j=>j.id===t.jid)||{}).memo||''}</span>`:`<span class="mini">→ ${t.acctCat} ${acctOf(t.acctCat)?.name||''}</span>`):
+        `<div>
+           <div style="display:flex;gap:4px;align-items:center">
+             <input class="mono" list="catlist" style="padding:5px 7px;width:74px" value="${t.suggest||''}" placeholder="code" title="Type a GL code or name" onchange="setCatInput('${t.id}',this.value)">
+             <button class="btn link" style="padding:2px 5px" title="Create a new GL account" onclick="newCatAcct('${t.id}')">+</button>
+           </div>
+           <div class="mini" style="margin-top:3px;display:flex;gap:5px;align-items:center">
+             <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${catA?catA.name:''}">${catA?catA.name:'<span class="neg">unknown</span>'}</span>${srcTag}
+           </div>
+         </div>`}</div>
+      <div class="inline-actions">
+        ${posted?`<span class="pill ${t.matched?'matched':'posted'}">${t.matched?'matched':'posted'}</span><button class="btn link" onclick="unpost('${t.id}')">Undo</button>`
+          :`<span class="pill new">new</span><button class="btn link" onclick="matchTxn('${t.id}')" title="Match to an existing journal entry">Match</button><button class="btn link" onclick="postTxn('${t.id}')">Post</button>`}
+      </div></div>`;}).join('');
+
+  // reconciliation — ledger balance as of the chosen statement date
+  const acctObj=acctOf(cur);
+  const recDate=window._recDate||'';
+  const rawLedger=ledgerAsOf(cur,recDate);                 // signed (Dr+), only entries dated ≤ recDate
+  const ledger=acctObj? (acctObj.normal==='Dr'?rawLedger:-rawLedger) :0;
+  const rec=window._recBal!==undefined?window._recBal:'';
+  const recDiff=rec!==''?Math.round((ledger-(+rec))*100)/100:null;
+  const clearedN=recDate?txns.filter(t=>t.status==='posted'&&isoOf(t.date)<=recDate).length:txns.filter(t=>t.status==='posted').length;
+  const uncleared=txns.filter(t=>t.status!=='posted'&&(!recDate||isoOf(t.date)<=recDate)).length;
+
+  return `
+  <h2 class="title">Bank & Credit Card Statements</h2>
+  <div class="sub">Upload a statement, accept or override the suggested category, then post. Posting writes a balanced journal entry and marks the line reconciled. For transfers (e.g. a credit-card payment from checking), set the category to the other cash/bank account, or use <b>Match</b> to link the two sides without double-posting.</div>
+  <div class="row" style="margin-bottom:14px">
+    <div style="min-width:260px"><label class="fld">Statement account</label>
+      <select onchange="window._stmtAcct=this.value;window._recBal=undefined;window._recDate=undefined;window._selTxn={};render()">${accts.map(a=>`<option value="${a.code}" ${a.code===cur?'selected':''}>${a.code} — ${a.name}</option>`).join('')}</select></div>
+    <div style="align-self:flex-end"><button class="btn" onclick="uploadStmt()">Import statement (CSV)</button></div>
+    <div style="align-self:flex-end"><button class="btn sec" onclick="go('coa')">Manage rules ▸</button></div>
+  </div>
+
+  <div class="grid g2" style="grid-template-columns:2fr 1fr">
+    <div class="card"><div class="card-h"><h3>Transactions</h3>
+      <div class="seg" style="margin-left:8px">
+        <button class="${filt==='all'?'on':''}" onclick="setStmtFilter('all')">All ${txns.length}</button>
+        <button class="${filt==='open'?'on':''}" onclick="setStmtFilter('open')">Open ${openN}</button>
+        <button class="${filt==='posted'?'on':''}" onclick="setStmtFilter('posted')">Posted ${postedN}</button>
+      </div>
+      <div class="spacer"></div>
+      ${selCount(cur)?`<span class="mini">${selCount(cur)} selected</span>`:''}
+      ${openN?`<button class="btn sm sec" onclick="resuggest('${cur}')" title="Re-apply learned suggestions from your posted history">Re-suggest</button>`:''}
+      ${openN?`<button class="btn sm" onclick="postAll('${cur}')">Post all matched</button>`:''}
+      ${txns.length?`<button class="btn sm danger" onclick="delSelTxn()" ${selCount(cur)?'':'disabled'}>Delete selected${selCount(cur)?' ('+selCount(cur)+')':''}</button>`:''}</div>
+      <div class="card-b flush">${catDatalist}
+        <div class="stmt-row" style="background:#fbfaf6;font-weight:600;font-size:11px;text-transform:uppercase;color:var(--muted)">
+          <div style="display:flex;align-items:center;justify-content:center"><input type="checkbox" style="width:auto" title="Select all shown" onchange="selAll('${cur}',this.checked)" ${viewTxns.length&&viewTxns.every(t=>(window._selTxn||{})[t.id])?'checked':''}></div>
+          <div>Date</div><div>Description</div><div class="r">Amount</div><div>Category</div><div></div></div>
+        ${rows||`<div class="empty"><b>${txns.length?('No '+filt+' transactions'):'No transactions'}</b>${txns.length?'Switch the filter above to see others.':'Import a statement CSV to begin.'}</div>`}
+      </div></div>
+
+    <div class="card"><div class="card-h"><h3>Reconciliation</h3></div><div class="card-b">
+      <div style="margin-bottom:10px"><label class="fld">Statement date</label>
+        <input type="date" value="${recDate}" onchange="window._recDate=this.value;render()">
+        <div class="mini" style="margin-top:3px">${recDate?'Ledger includes entries up to '+fmtDate(recDate):'All dates — pick your statement closing date'}</div></div>
+      <div class="fin-line"><span>Ledger balance${recDate?' as of '+fmtDate(recDate):''}</span><b class="num">${fmt(ledger)}</b></div>
+      <div style="margin:10px 0"><label class="fld">Statement ending balance</label>
+        <input type="number" step="0.01" value="${rec}" onchange="window._recBal=this.value;render()" placeholder="Enter from statement"></div>
+      ${recDiff!==null?`<div class="fin-line total"><span>Difference</span>
+        <b class="num ${Math.abs(recDiff)<.005?'':'neg'}">${fmt(recDiff)}</b></div>
+        ${Math.abs(recDiff)<.005?`<div class="hint" style="margin-top:10px"><span>✓</span><div><b>Reconciled${recDate?' at '+fmtDate(recDate):''}.</b> Ledger agrees to the statement.</div></div>`
+          :`<div class="hint" style="background:var(--warn-soft);border-color:#e6d3a3;margin-top:10px"><span>!</span><div>Difference of ${fmt(recDiff)} — ${uncleared} unposted line${uncleared!==1?'s':''} on/before this date, timing items, or a miscategorised transaction.</div></div>`}`:''}
+      <div class="mini" style="margin-top:12px">Set the statement closing date, post/match all lines up to it, then enter the statement's ending balance to confirm the ledger ties out.</div>
+    </div></div>
+  </div>`;
+}
+function setCat(id,code){const t=ent().bank.find(x=>x.id===id);t.suggest=code;t.suggestSrc='manual';save();}
+// Typeahead categorisation: accept a typed/selected GL code (leading token), validate it.
+function setCatInput(id,val){
+  const t=ent().bank.find(x=>x.id===id);if(!t)return;
+  const code=(String(val||'').trim().match(/^[A-Za-z0-9.]+/)||[''])[0];
+  if(!code){t.suggest='';save();render();return;}
+  if(!acctOf(code)){toast('No account "'+code+'" — press + to create it',true);t.suggest='';render();return;}
+  if(code===t.acct){toast('Cannot categorise to the same account',true);return;}
+  t.suggest=code;t.suggestSrc='manual';save();render();
+}
+// Create a new GL account inline and assign it as the category for this transaction.
+function newCatAcct(id){window._catFor=id;editAccount();}
+/* ---------- learned auto-categorisation ----------
+   Learns from previously POSTED statement lines (the user's own categorisation
+   history). A description is reduced to meaningful keywords (payment rails, dates,
+   reference codes and generic words are stripped). Each candidate account is scored
+   by how strongly its historical keywords overlap the new description, weighting
+   distinctive words higher (TF-IDF style) so a rare word like "onyx" or "rent"
+   outweighs a common rail word like "zelle". Keyword rules add extra evidence. */
+const CAT_STOP=new Set(['zelle','ach','autopay','auto','billpay','bill','pay','payment','payments','pmt','pymt','transfer','xfer','trnsfr','wire','deposit','dep','withdrawal','pos','purchase','debit','credit','card','visa','mastercard','amex','disc','check','chk','cheque','dda','eft','ppd','web','id','ref','reference','conf','trn','trace','memo','recur','recurring','the','and','for','from','to','on','of','at','a','an','via','inc','llc','ltd','co','corp','store','online','us','usa','payee','no','number','date','jan','feb','mar','apr','may','jun','jul','aug','sep','sept','oct','nov','dec','mon','tue','wed','thu','fri','sat','sun']);
+function catTokens(s){
+  const seen={},out=[];
+  String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).forEach(w=>{
+    if(w.length<3)return;                 // too short
+    if(CAT_STOP.has(w))return;            // rail / generic word
+    if(!/[aeiou]/.test(w))return;         // no vowel → reference-code gibberish (wfct, zpz, zmf)
+    if(seen[w])return;seen[w]=1;out.push(w);
+  });
+  return out;
+}
+// A transaction is "confirmed" training data if it was posted (acctCat) OR the user
+// manually chose its category (suggestSrc==='manual'), even if not yet posted.
+function confirmedCat(t){
+  if(t.status==='posted'&&t.acctCat)return t.acctCat;
+  if(t.suggestSrc==='manual'&&t.suggest)return t.suggest;
+  return null;
+}
+function buildModel(){
+  const e=ent();const docs=[];const docFreq={};let N=0;
+  (e.bank||[]).forEach(t=>{ const cat=confirmedCat(t); if(!cat)return;
+    const toks=catTokens(t.desc); if(!toks.length)return; N++;
+    docs.push({toks,set:new Set(toks),cat});
+    toks.forEach(tk=>{docFreq[tk]=(docFreq[tk]||0)+1;});   // one count per doc (toks already deduped)
+  });
+  return {docs,docFreq,N};
+}
+function _idf(model,tk){return 1+Math.log(1+model.N/(1+(model.docFreq[tk]||0)));} // floor of 1 so keyword/name matching still fires with no history
+/* Nearest-neighbour categoriser. Each candidate account is scored by the SINGLE most
+   similar past transaction of that account (not a sum over all of them), where
+   similarity = Σ idf(word) over words shared with the new description. This makes the
+   distinguishing word (e.g. "parking" vs "rent") decide the match even when the payee
+   prefix ("zelle onyx madison") is identical. Account-name and rule keywords add
+   supporting evidence so it still works cold-start on a custom chart. */
+function suggestForSrc(desc,model,selfAcct){
+  const e=ent();model=model||buildModel();
+  const toks=catTokens(desc);const tset=new Set(toks);
+  const learn={},name={},rule={};
+  const ok=a=>{const acc=acctOf(a);return acc && a!==selfAcct;}; // any real account except the statement account itself (allows transfers)
+  // 1) nearest-neighbour over history — best (max) similarity per account
+  model.docs.forEach(dc=>{
+    let sim=0;dc.set.forEach(tk=>{ if(tset.has(tk)) sim+=_idf(model,tk); });
+    if(sim<=0)return;if(!ok(dc.cat))return;
+    if(sim>(learn[dc.cat]||0))learn[dc.cat]=sim;   // keep the closest precedent, not the most frequent
+  });
+  // 2) account-NAME keyword evidence (chart-agnostic): description word = word in account name
+  toks.forEach(tk=>{ e.accounts.forEach(a=>{ if(a.code===selfAcct)return;
+    if(new RegExp('\\b'+tk+'\\b').test((a.name||'').toLowerCase())) name[a.code]=(name[a.code]||0)+_idf(model,tk); }); });
+  // 3) keyword rules (seeded merchant list)
+  toks.forEach(tk=>{for(const r of e.rules){if(tk===r.q&&ok(r.acct))rule[r.acct]=(rule[r.acct]||0)+_idf(model,tk);}});
+  const d=String(desc||'').toLowerCase();
+  for(const r of e.rules){if(/\s/.test(r.q)&&d.includes(r.q)&&ok(r.acct))rule[r.acct]=(rule[r.acct]||0)+1;}
+  // combine — learned precedent leads; name/rule support and cover cold-start
+  const total={},srcOf={};
+  const add=(map,w,tag)=>{for(const a in map){const v=map[a]*w;total[a]=(total[a]||0)+v;
+    if(!srcOf[a]||v>srcOf[a].v)srcOf[a]={v,tag};}};
+  add(learn,1.0,'learned');add(name,0.85,'rule');add(rule,0.85,'rule');
+  let best=null,bn=1e-9;for(const a in total){if(total[a]>bn){bn=total[a];best=a;}}
+  if(!best)return {acct:null,src:null};
+  return {acct:best,src:(srcOf[best]&&srcOf[best].tag)||'rule'};
+}
+function suggestFor(desc,model){return suggestForSrc(desc,model).acct;}
+// Re-run learned suggestions across all unposted lines for an account (after learning more).
+function resuggest(cur){
+  const e=ent();const model=buildModel();let n=0;
+  e.bank.filter(t=>t.acct===cur&&t.status!=='posted').forEach(t=>{
+    const s=suggestForSrc(t.desc,model,cur);const amt=t.amount;
+    t.suggest=s.acct||(amt>0?'4000':'7900');t.suggestSrc=s.acct?s.src:'default';n++;});
+  save();render();toast('Re-suggested '+n+' line'+(n!==1?'s':'')+' from your history');
+}
+/* ---------- Generic CSV file-import helpers (shared by all imports) ---------- */
+// Returns dropzone + editable preview markup bound to a target textarea id.
+// key = unique prefix for this modal's elements; taId = the preview textarea id.
+function _dropBlock(key,taId,placeholder){
+  return `<div id="${key}-drop" class="dropzone" onclick="document.getElementById('${key}-file').click()">
+      <input type="file" id="${key}-file" accept=".csv,text/csv,text/plain" style="display:none" onchange="_dropPick('${key}','${taId}',event)">
+      <div class="dz-icon">⭳</div>
+      <div class="dz-main">Choose a CSV file <span class="mini">or drag &amp; drop it here</span></div>
+      <div id="${key}-fname" class="mini" style="margin-top:4px"></div>
+    </div>
+    <div class="mini" style="margin:12px 0 6px">Preview <span id="${key}-count"></span> — edit rows below before importing if needed:</div>
+    <textarea id="${taId}" class="csv" placeholder="${placeholder}"></textarea>`;
+}
+// Wire click/drag/drop/preview after the modal is in the DOM.
+function _wireDrop(key,taId){
+  const dz=document.getElementById(key+'-drop');if(!dz)return;
+  ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();dz.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();dz.classList.remove('drag');}));
+  dz.addEventListener('drop',e=>{const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)_dropRead(key,taId,f);});
+  const ta=document.getElementById(taId);if(ta)ta.addEventListener('input',()=>_dropCount(key,taId));
+}
+function _dropPick(key,taId,ev){const f=ev.target.files&&ev.target.files[0];if(f)_dropRead(key,taId,f);}
+function _dropRead(key,taId,f){
+  if(!/\.csv$|\.txt$/i.test(f.name)&&!/csv|plain/.test(f.type)){toast('Please choose a .csv file',true);return;}
+  const r=new FileReader();
+  r.onload=()=>{
+    document.getElementById(taId).value=_stripHeader(String(r.result||''));
+    const fn=document.getElementById(key+'-fname');if(fn)fn.textContent=f.name+' · '+Math.max(1,Math.round(f.size/1024))+' KB loaded';
+    _dropCount(key,taId);
+  };
+  r.onerror=()=>toast('Could not read file',true);
+  r.readAsText(f);
+}
+function _dropCount(key,taId){
+  const v=(document.getElementById(taId).value||'').trim();
+  const rows=v?v.split(/\n+/).filter(l=>l.trim()).length:0;
+  const el=document.getElementById(key+'-count');if(el)el.textContent=rows?('· '+rows+' row'+(rows>1?'s':'')):'';
+}
+// Detect and drop a header row; normalise line endings. Works across statements, COA and TB.
+function _stripHeader(text){
+  const lines=text.replace(/\r\n?/g,'\n').split('\n').filter(l=>l.trim().length);
+  if(!lines.length)return '';
+  const first=splitCSV(lines[0]).map(x=>x.trim().toLowerCase());
+  const looksHeader = first.some(c=>/date|desc|descr|narration|amount|amt|debit|credit|value|code|name|type|subtype|cashflow|normal/.test(c))
+    && !/^-?[\d.,]+$/.test(first[first.length-1]||'');
+  return (looksHeader?lines.slice(1):lines).join('\n');
+}
+function uploadStmt(){
+  const cur=window._stmtAcct;const acct=acctOf(cur);
+  if(!acct){return toast('No bank or credit-card account is set up for this entity. Add one in the Chart of Accounts (flag it as “Cash / bank” or “Credit-card”) first.',true);}
+  const isCard=acct.card;
+  openModal('Import statement — '+acct.name,`
+    <div class="mini" style="margin-bottom:10px">Import a CSV with columns <b>date, description, amount</b>. Positive = money in${isCard?' (refund/payment)':''}, negative = money out${isCard?' (charge)':''}. A header row is detected and skipped automatically. Dates are read in your <b>${dateFmtOf()}</b> format (change it in the ⚙ entity settings); ISO (YYYY-MM-DD) is always accepted.</div>
+    ${_dropBlock('st','st-csv','date,description,amount&#10;2025-01-04,Stripe payout,4200&#10;2025-01-06,AWS,-320.50&#10;2025-01-09,Staples,-84.20')}
+    <div class="mini" style="margin-top:8px">Categories are auto-suggested — the tool learns from how you've categorised similar merchants before, falling back to keyword rules. Override any before posting; each posting improves future suggestions.</div>`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn" onclick="doUploadStmt('${cur}')">Import</button>`]);
+  _wireDrop('st','st-csv');
+}
+function doUploadStmt(cur){
+  const lines=document.getElementById('st-csv').value.trim().split(/\n+/).filter(Boolean);const e=ent();let n=0,skip=0,learned=0;
+  const model=buildModel(); // built from previously posted (categorised) history
+  for(const ln of lines){const p=splitCSV(ln);if(p.length<3){skip++;continue;}
+    const rawAmt=(p[2]||'').trim();
+    const amt=parseFloat(rawAmt.replace(/[^0-9.\-]/g,''))||0;
+    const iso=toISO(p[0].trim());if(!iso){skip++;continue;}   // normalise to ISO using the entity's date format as the hint
+    const desc=p[1].trim();
+    const s=suggestForSrc(desc,model,cur);if(s.src==='learned')learned++;
+    e.bank.push({id:uid(),acct:cur,date:iso,desc,amount:amt,status:'new',
+      suggest:s.acct||(amt>0?'4000':'7900'),suggestSrc:s.acct?s.src:'default'});n++;}
+  if(!n){toast('No valid rows found — check the file has date,description,amount',true);return;}
+  save();closeModal();render();toast(n+' transactions imported'+(learned?(' · '+learned+' auto-categorised from history'):'')+(skip?(' · '+skip+' skipped'):''));
+}
+function postTxn(id){
+  const e=ent();const t=e.bank.find(x=>x.id===id);const bankA=acctOf(t.acct);const catA=acctOf(t.suggest);
+  if(!catA)return toast('Choose a category first',true);
+  let lines;
+  if(t.acct && bankA.card){
+    // credit card: charge increases CC payable (Cr), expense (Dr). amount<0 => charge
+    if(t.amount<0) lines=[{acct:t.suggest,dr:-t.amount,cr:0},{acct:t.acct,dr:0,cr:-t.amount}];
+    else lines=[{acct:t.acct,dr:t.amount,cr:0},{acct:t.suggest,dr:0,cr:t.amount}];
+  } else {
+    // bank: inflow => Dr bank / Cr category ; outflow => Dr category / Cr bank
+    if(t.amount>=0) lines=[{acct:t.acct,dr:t.amount,cr:0},{acct:t.suggest,dr:0,cr:t.amount}];
+    else lines=[{acct:t.suggest,dr:-t.amount,cr:0},{acct:t.acct,dr:0,cr:-t.amount}];
+  }
+  const j={id:uid(),date:t.date,memo:t.desc,source:'statement',ref:t.id,lines};
+  e.journals.push(j);t.status='posted';t.acctCat=t.suggest;t.jid=j.id;
+  save();render();
+}
+function postAll(cur){
+  const e=ent();e.bank.filter(t=>t.acct===cur&&t.status!=='posted').forEach(t=>{if(t.suggest)postTxnSilent(t);});
+  save();render();toast('Posted');
+}
+function postTxnSilent(t){const e=ent();const bankA=acctOf(t.acct);let lines;
+  if(bankA.card){if(t.amount<0)lines=[{acct:t.suggest,dr:-t.amount,cr:0},{acct:t.acct,dr:0,cr:-t.amount}];else lines=[{acct:t.acct,dr:t.amount,cr:0},{acct:t.suggest,dr:0,cr:t.amount}];}
+  else{if(t.amount>=0)lines=[{acct:t.acct,dr:t.amount,cr:0},{acct:t.suggest,dr:0,cr:t.amount}];else lines=[{acct:t.suggest,dr:-t.amount,cr:0},{acct:t.acct,dr:0,cr:-t.amount}];}
+  const j={id:uid(),date:t.date,memo:t.desc,source:'statement',ref:t.id,lines};e.journals.push(j);t.status='posted';t.acctCat=t.suggest;t.jid=j.id;
+}
+function unpost(id){const e=ent();const t=e.bank.find(x=>x.id===id);
+  if(!t.matched)e.journals=e.journals.filter(j=>j.id!==t.jid); // matched lines link an existing JE — do NOT delete it
+  t.status='new';t.jid=null;t.jline=null;t.matched=false;save();render();}
+/* ----- match a bank line to a specific LINE of an existing journal entry, instead of
+   posting a duplicate. A multi-line entry (e.g. payroll splitting the bank payment
+   across net + taxes) can absorb several bank lines — each bank line consumes one
+   journal line, tracked by (journal id, line index). ----- */
+function bankMatchCandidates(t){
+  const e=ent();const acct=t.acct;const want=r2(Math.abs(t.amount));const inflow=t.amount>=0;
+  // A journal line is "consumed" if (a) another bank line is explicitly matched to it, or
+  // (b) it is the bank-account side of a statement posting (that line represents the posted
+  // transaction itself). Other lines of that entry — e.g. the checking side of a credit-card
+  // payment posted on the card — remain available, enabling cross-account transfer matching.
+  const consumed=new Set();
+  e.bank.forEach(x=>{
+    if(x.id===t.id||!x.jid)return;
+    if(x.jline!=null)consumed.add(x.jid+'|'+x.jline);
+    if(x.status==='posted'&&!x.matched){
+      const j=e.journals.find(jj=>jj.id===x.jid);
+      if(j)j.lines.forEach((l,li)=>{if(l.acct===x.acct)consumed.add(x.jid+'|'+li);});
+    }
+  });
+  const out=[];
+  e.journals.forEach(j=>{
+    j.lines.forEach((l,li)=>{
+      if(l.acct!==acct)return;
+      const amt=inflow?r2(l.dr):r2(l.cr);
+      if(amt!==want||amt===0)return;
+      if(consumed.has(j.id+'|'+li))return;
+      out.push({j,li,amt});
+    });
+  });
+  return out;
+}
+function matchTxn(id){
+  const e=ent();const t=e.bank.find(x=>x.id===id);if(!t)return;
+  const cands=bankMatchCandidates(t).sort((a,b)=>Math.abs(new Date(a.j.date)-new Date(t.date))-Math.abs(new Date(b.j.date)-new Date(t.date)));
+  if(!cands.length)return toast('No unmatched journal line of '+fmt(Math.abs(t.amount))+' on '+(acctOf(t.acct)?.name||t.acct)+'. Post it as a new entry instead.',true);
+  const rows=cands.map(c=>{const j=c.j;
+    const other=[...new Set(j.lines.filter(l=>l.acct!==t.acct).map(l=>acctOf(l.acct)?.name||l.acct))].join(', ');
+    return `<label class="fin-line" style="cursor:pointer"><span><input type="radio" name="matchje" value="${j.id}|${c.li}" style="width:auto;margin-right:8px">${fmtDate(j.date)} · ${j.memo}</span>
+      <span class="mini">${t.amount>=0?'Dr':'Cr'} ${fmt(c.amt)} · ${other} · ${j.source}</span></label>`;}).join('');
+  openModal('Match to existing entry',`
+    <div class="mini" style="margin-bottom:10px">Bank line <b>${fmt(t.amount)}</b> on ${fmtDate(t.date)} — “${t.desc}”. Pick the journal line it settles. Each bank line matches one line, so a multi-line entry can absorb several bank lines.</div>
+    ${rows}`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn" onclick="doMatchTxn('${id}')">Match selected</button>`]);
+}
+function doMatchTxn(id){
+  const e=ent();const t=e.bank.find(x=>x.id===id);if(!t)return;
+  const sel=document.querySelector('input[name=matchje]:checked');if(!sel)return toast('Select a line to match',true);
+  const [jid,li]=sel.value.split('|');const j=e.journals.find(x=>x.id===jid);if(!j)return;
+  const other=j.lines.find(l=>l.acct!==t.acct);
+  t.status='posted';t.matched=true;t.jid=jid;t.jline=+li;t.acctCat=other?other.acct:'';
+  save();closeModal();render();toast('Matched to “'+j.memo+'”');
+}
+/* ---- Selection-based delete for imported transactions ----
+   Tick the rows to remove, then press “Delete selected”. Posted lines have their
+   journal entries reversed so the trial balance stays correct. Selection is held in
+   window._selTxn and reset on account/entity switch. */
+function selCount(cur){const s=window._selTxn||{};return ent().bank.filter(t=>t.acct===cur&&s[t.id]).length;}
+function txnSel(id,checked){const s=window._selTxn||(window._selTxn={});if(checked)s[id]=1;else delete s[id];render();}
+// Bank & Cards status filter: 'all' | 'open' (unposted) | 'posted'
+function stmtVisible(t){const f=window._stmtFilter||'all';return f==='open'?t.status!=='posted':f==='posted'?t.status==='posted':true;}
+function setStmtFilter(f){window._stmtFilter=f;render();}
+function selAll(cur,checked){const s=window._selTxn||(window._selTxn={});ent().bank.filter(t=>t.acct===cur&&stmtVisible(t)).forEach(t=>{if(checked)s[t.id]=1;else delete s[t.id];});render();}
+function delSelTxn(){
+  const s=window._selTxn||{};const sel=ent().bank.filter(t=>s[t.id]);if(!sel.length)return;
+  const anyPosted=sel.some(t=>t.status==='posted');
+  openModal('Delete selected transactions?',`
+    <div class="mini">This removes <b>${sel.length}</b> transaction${sel.length>1?'s':''}${anyPosted?', and reverses the journal entry of any that were posted':''}. This cannot be undone.</div>`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,
+     `<button class="btn danger" onclick="doDelSelTxn()">Delete</button>`]);
+}
+function doDelSelTxn(){
+  const s=window._selTxn||{};const e=ent();
+  const jids=e.bank.filter(t=>s[t.id]&&t.jid).map(t=>t.jid);
+  e.journals=e.journals.filter(j=>!jids.includes(j.id));
+  e.bank=e.bank.filter(t=>!s[t.id]);
+  window._selTxn={};closeModal();save();render();toast('Deleted');
+}
+
+/* ---------- Journal Entries ---------- */
+function vJournals(){
+  const e=ent();
+  const rows=e.journals.slice().reverse().map(j=>{
+    let dr=0;j.lines.forEach(l=>dr+=l.dr||0);
+    const detail=j.lines.map(l=>{const a=acctOf(l.acct);return `${l.dr?'Dr':'Cr'} ${l.acct} ${a?a.name:''} ${fmt(l.dr||l.cr)}`;}).join(' · ');
+    return `<tr><td class="mono mini">${fmtDate(j.date)}</td><td>${j.memo}<div class="mini">${detail}</div></td>
+      <td><span class="tag">${j.source}</span></td><td class="num">${fmt(dr)}</td>
+      <td class="inline-actions"><button class="btn link" onclick="copyJournal('${j.id}')" title="Duplicate as a new entry">Copy</button>${j.source==='manual'?`<button class="btn link" onclick="editJournal('${j.id}')">Edit</button><button class="btn link" style="color:var(--dr)" onclick="delJournal('${j.id}')">Delete</button>`:'<span class="mini">auto</span>'}</td></tr>`;}).join('');
+  return `
+  <h2 class="title">Journal Entries — FY ${curFY()}</h2>
+  <div class="sub">Every posting — from statements, month-end close, or manual entry — lives here as a balanced double entry. This is the single source that feeds the trial balance.</div>
+  <div class="card"><div class="card-h"><h3>All entries (${e.journals.length})</h3><div class="spacer"></div>
+    <button class="btn sm" onclick="newJournal()">New manual entry</button></div>
+    <div class="card-b flush"><table>
+      <thead><tr><th>Date</th><th>Memo / lines</th><th>Source</th><th class="r">Amount</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="5" class="empty"><b>No journal entries yet</b>Post statements or add a manual entry.</td></tr>'}</tbody>
+    </table></div></div>`;
+}
+function editJournal(id){
+  const j=ent().journals.find(x=>x.id===id);if(!j)return;
+  if(j.source!=='manual')return toast('Only manual entries can be edited here',true);
+  newJournal({title:'Edit journal entry',memo:j.memo,date:j.date,lines:j.lines,editId:id});
+}
+// Duplicate any entry as a new draft (source becomes manual) — speeds up repetitive postings.
+function copyJournal(id){
+  const j=ent().journals.find(x=>x.id===id);if(!j)return;
+  newJournal({title:'New journal entry (copy)',memo:j.memo,date:todayISO(),lines:j.lines.map(l=>({...l}))});
+}
+function newJournal(preset){
+  const e=ent();const opts=sel=>e.accounts.map(a=>`<option value="${a.code}" ${sel===a.code?'selected':''}>${a.code} — ${a.name}</option>`).join('');
+  window._jeEdit=(preset&&preset.editId)||null;
+  const lines=preset?.lines||[{acct:'',dr:0,cr:0},{acct:'',dr:0,cr:0}];
+  window._jeLines=lines.map(l=>({...l}));
+  const body=`
+    <div class="grid g2">
+      <div><label class="fld">Date</label><input id="je-date" type="date" value="${preset?.date||new Date().toISOString().slice(0,10)}"></div>
+      <div><label class="fld">Memo</label><input id="je-memo" type="text" value="${preset?.memo||''}" placeholder="Description"></div>
+    </div>
+    <div style="margin:12px 0 6px" class="fld">Lines</div>
+    <div id="je-lines"></div>
+    <button class="btn sm sec" onclick="jeAddLine()" style="margin-top:6px">+ Add line</button>
+    <div class="je-tot" id="je-tot"></div>`;
+  openModal(preset?.title||'New journal entry',body,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn" onclick="saveJournal()">${window._jeEdit?'Save changes':'Post entry'}</button>`]);
+  window._after=null;jeRenderLines();
+}
+function jeRenderLines(){
+  const e=ent();const opts=sel=>e.accounts.map(a=>`<option value="${a.code}" ${sel===a.code?'selected':''}>${a.code} — ${a.name}</option>`).join('');
+  document.getElementById('je-lines').innerHTML=window._jeLines.map((l,i)=>`
+    <div class="je-line">
+      <select onchange="_jeUpd(${i},'acct',this.value)"><option value="">— account —</option>${opts(l.acct)}</select>
+      <input type="number" step="0.01" placeholder="Debit" value="${l.dr||''}" onchange="_jeUpd(${i},'dr',this.value)">
+      <input type="number" step="0.01" placeholder="Credit" value="${l.cr||''}" onchange="_jeUpd(${i},'cr',this.value)">
+      <button class="x" onclick="_jeDel(${i})">×</button>
+    </div>`).join('');
+  let dr=0,cr=0;window._jeLines.forEach(l=>{dr+=+l.dr||0;cr+=+l.cr||0;});
+  const diff=Math.round((dr-cr)*100)/100;
+  document.getElementById('je-tot').innerHTML=`<span>Dr ${fmt(dr)}</span><span>Cr ${fmt(cr)}</span>
+    <span class="${Math.abs(diff)<.005?'':'neg'}">${Math.abs(diff)<.005?'balanced ✓':'Δ '+fmt(diff)}</span>`;
+}
+function _jeUpd(i,f,v){if(f==='dr'){window._jeLines[i].dr=+v||0;if(+v)window._jeLines[i].cr=0;}
+  else if(f==='cr'){window._jeLines[i].cr=+v||0;if(+v)window._jeLines[i].dr=0;}else window._jeLines[i][f]=v;jeRenderLines();}
+function jeAddLine(){window._jeLines.push({acct:'',dr:0,cr:0});jeRenderLines();}
+function _jeDel(i){window._jeLines.splice(i,1);jeRenderLines();}
+function saveJournal(){
+  const lines=window._jeLines.filter(l=>l.acct&&((+l.dr)||(+l.cr))).map(l=>({acct:l.acct,dr:+l.dr||0,cr:+l.cr||0}));
+  if(lines.length<2)return toast('Need at least two lines',true);
+  let dr=0,cr=0;lines.forEach(l=>{dr+=l.dr;cr+=l.cr;});
+  if(Math.abs(dr-cr)>.005)return toast('Entry must balance (Dr = Cr)',true);
+  const e=ent();const date=document.getElementById('je-date').value;const memo=document.getElementById('je-memo').value||'Manual entry';
+  if(window._jeEdit){
+    const i=e.journals.findIndex(x=>x.id===window._jeEdit);
+    if(i>=0)e.journals[i]={...e.journals[i],date,memo,lines,source:'manual'};
+    window._jeEdit=null;save();closeModal();render();toast('Entry updated');return;
+  }
+  e.journals.push({id:uid(),date,memo,source:'manual',lines});
+  save();closeModal();render();toast('Entry posted');
+}
+function delJournal(id){ent().journals=ent().journals.filter(j=>j.id!==id);save();render();}
+
+/* ---------- Month-End Close ---------- */
+const CLOSE_TEMPLATES=[
+  {t:'Depreciation',memo:'Monthly depreciation',lines:[['7200',1,0],['1510',0,1]],help:'Dr Depreciation Expense / Cr Accumulated Depreciation'},
+  {t:'Prepaid amortisation',memo:'Amortise prepaid expense',lines:[['6200',1,0],['1200',0,1]],help:'Dr Expense / Cr Prepaid'},
+  {t:'Accrue expense',memo:'Accrue unbilled expense',lines:[['7100',1,0],['2100',0,1]],help:'Dr Expense / Cr Accrued Liabilities'},
+  {t:'Accrue revenue',memo:'Accrue earned unbilled revenue',lines:[['1100',1,0],['4100',0,1]],help:'Dr AR / Cr Revenue'},
+  {t:'Recognise deferred revenue',memo:'Release deferred revenue',lines:[['2500',1,0],['4000',0,1]],help:'Dr Deferred Revenue / Cr Revenue'},
+  {t:'Payroll accrual',memo:'Accrue payroll',lines:[['6700',1,0],['2400',0,1]],help:'Dr Salaries / Cr Payroll Liabilities'},
+];
+function vClose(){
+  const cards=CLOSE_TEMPLATES.map((tpl,i)=>`
+    <div class="card"><div class="card-b">
+      <div style="font-weight:700;margin-bottom:3px">${tpl.t}</div>
+      <div class="mini" style="margin-bottom:10px">${tpl.help}</div>
+      <button class="btn sm" onclick="openClose(${i})">Prepare entry</button>
+    </div></div>`).join('');
+  const e=ent();const fy=curFY();
+  const closing=computeBalances('accrual');const ni=netIncome(closing);const re=reAcct();
+  const unposted=e.bank.filter(t=>t.status!=='posted').length;
+  const periods=(e.periods||[]).slice().sort((a,b)=>b.fy-a.fy);
+  const periodRows=periods.map(p=>`<div class="fin-line">
+      <span>FY ${p.fy} <span class="mini">· closed ${(p.closedAt||'').slice(0,10)}</span></span>
+      <span class="inline-actions">
+        <span class="num" style="margin-right:12px">NI ${fmt(p.ni)}</span>
+        <button class="btn link" onclick="viewPeriod(${p.fy})">View TB</button>
+        ${p.fy===fy-1?`<button class="btn link" style="color:var(--dr)" onclick="reopenPeriod(${p.fy})">Reopen</button>`:''}
+      </span></div>`).join('');
+  return `
+  <h2 class="title">Month-End Close — FY ${fy}</h2>
+  <div class="sub">Standard adjusting entries. Each template pre-fills a balanced journal — enter the amount and post. These are accrual-basis adjustments; under cash basis they are excluded from P&L automatically unless they touch cash.</div>
+  <div class="hint"><span>▸</span><div>A disciplined close runs in sequence: <b>reconcile cash → accrue → defer → depreciate → amortise → review TB → year-end roll-forward</b>. Post these after Bank & Cards are fully reconciled.</div></div>
+  <div class="grid g3">${cards}</div>
+
+  <div class="card"><div class="card-h"><h3>Year-End Close &amp; Roll-Forward — FY ${fy}</h3></div><div class="card-b">
+    <div class="mini" style="margin-bottom:12px">Closes the year: profit &amp; loss accounts are transferred to ${re?re.name+' ('+re.code+')':'Retained Earnings'}, the balance sheet is carried forward as the opening trial balance for FY ${fy+1}, and this year's journals &amp; statement lines are archived (reversible).</div>
+    <div class="grid g4" style="margin-bottom:12px">
+      <div class="stat"><span class="k">Net income (accrual)</span><span class="v ${ni<0?'neg':''}">${fmt(ni)}</span></div>
+      <div class="stat"><span class="k">→ transfers to</span><span class="v" style="font-size:14px">${re?re.name:'—'}</span></div>
+      <div class="stat"><span class="k">Journals this year</span><span class="v">${e.journals.length}</span></div>
+      <div class="stat"><span class="k">Unposted bank lines</span><span class="v ${unposted?'neg':''}">${unposted}</span></div>
+    </div>
+    ${unposted?`<div class="hint" style="background:var(--warn-soft);border-color:#e6d3a3;margin-bottom:12px"><span>!</span><div><b>${unposted}</b> statement line${unposted>1?'s are':' is'} not yet posted. Post or delete them before closing — unposted lines are archived and will not carry into FY ${fy+1}.</div></div>`:''}
+    <button class="btn" onclick="openYearEndClose()">Close FY ${fy} &amp; roll forward to ${fy+1} ▸</button>
+  </div></div>
+
+  ${periods.length?`<div class="card"><div class="card-h"><h3>Closed Periods</h3></div><div class="card-b">${periodRows}</div></div>`:''}`;
+}
+function openClose(i){const tpl=CLOSE_TEMPLATES[i];
+  newJournal({title:'Close entry — '+tpl.t,memo:tpl.memo,date:new Date().toISOString().slice(0,10),
+    lines:tpl.lines.map(([acct,dr,cr])=>({acct,dr:dr?0:0,cr:cr?0:0}))});
+}
+/* ---------- Year-end close & roll-forward ----------
+   Transfers P&L (net income) to Retained Earnings and carries the closing balance
+   sheet forward as next year's opening TB. The full closing year (opening, journals,
+   bank, closing TB) is archived to e.periods so the close is reversible. */
+function openYearEndClose(){
+  const e=ent();const fy=curFY();
+  const closing=computeBalances('accrual');const ni=netIncome(closing);const re=reAcct();
+  if(!re)return toast('No equity account to receive net income — add a Retained Earnings account first',true);
+  const carried=e.accounts.filter(a=>isBSacct(a)&&Math.abs(closing[a.code]||0)>.005).length;
+  openModal('Close FY '+fy+' & roll forward',`
+    <div class="mini" style="margin-bottom:12px">Review before closing. This action can be reversed from <b>Closed Periods</b>.</div>
+    <table><tbody>
+      <tr><td>Net income transferred to ${re.name} (${re.code})</td><td class="num"><b>${fmt(ni)}</b></td></tr>
+      <tr><td>Balance sheet accounts carried to FY ${fy+1} opening TB</td><td class="num">${carried}</td></tr>
+      <tr><td>P&L accounts reset to zero for FY ${fy+1}</td><td class="num">${e.accounts.filter(a=>isPLacct(a)).length}</td></tr>
+      <tr><td>FY ${fy} journals &amp; bank lines archived</td><td class="num">${e.journals.length} · ${e.bank.length}</td></tr>
+    </tbody></table>
+    <div class="hint" style="margin-top:12px"><span>▸</span><div>After closing, FY ${fy+1} opens with the carried-forward balance sheet and an empty journal. Owner draws / distributions carry forward at their closing balance (they are not auto-closed to RE).</div></div>`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,
+     `<button class="btn" onclick="doYearEndClose()">Close &amp; roll forward</button>`]);
+}
+function doYearEndClose(){
+  const e=ent();const fy=curFY();
+  const closing=computeBalances('accrual');const ni=netIncome(closing);const re=reAcct();
+  if(!re)return toast('No equity account to receive net income',true);
+  // archive the closing year
+  const closingTB=e.accounts.filter(a=>Math.abs(closing[a.code]||0)>.005)
+    .map(a=>({code:a.code,dr:closing[a.code]>0?r2(closing[a.code]):0,cr:closing[a.code]<0?r2(-closing[a.code]):0}));
+  e.periods=e.periods||[];
+  e.periods.push({fy,opening:e.opening,journals:e.journals,bank:e.bank,closingTB,ni:r2(ni),closedAt:new Date().toISOString()});
+  // build FY+1 opening: balance sheet accounts at closing, with net income folded into RE
+  const newOpening=[];
+  e.accounts.forEach(a=>{
+    if(!isBSacct(a))return;
+    let s=r2(closing[a.code]||0);
+    if(a.code===re.code)s=r2(s-ni); // signed(Dr+): crediting RE by NI lowers signed value
+    if(Math.abs(s)>.005)newOpening.push({acct:a.code,dr:s>0?s:0,cr:s<0?-s:0});
+  });
+  if(Math.abs(ni)>.005&&!newOpening.some(o=>o.acct===re.code)){const s=r2(-ni);newOpening.push({acct:re.code,dr:s>0?s:0,cr:s<0?-s:0});}
+  e.opening=newOpening;e.journals=[];e.bank=[];e.fy=fy+1;
+  window._stmtAcct=undefined;window._recBal=undefined;window._selTxn={};
+  save();closeModal();render();toast('FY '+fy+' closed · rolled forward to FY '+(fy+1));
+}
+function viewPeriod(fy){
+  const e=ent();const p=(e.periods||[]).find(x=>x.fy===fy);if(!p)return;
+  let dr=0,cr=0;p.closingTB.forEach(rw=>{dr+=rw.dr||0;cr+=rw.cr||0;});
+  const rows=p.closingTB.slice().sort((a,b)=>a.code.localeCompare(b.code)).map(rw=>
+    `<tr><td class="mono">${rw.code}</td><td>${acctOf(rw.code)?.name||''}</td>
+     <td class="num">${rw.dr?fmt(rw.dr):''}</td><td class="num">${rw.cr?fmt(rw.cr):''}</td></tr>`).join('');
+  openModal('Closing Trial Balance — FY '+fy,`
+    <div class="mini" style="margin-bottom:8px">Net income for FY ${fy}: <b>${fmt(p.ni)}</b> · archived ${(p.closedAt||'').slice(0,10)}</div>
+    <table><thead><tr><th>Code</th><th>Account</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr style="font-weight:700;background:#fbfaf6"><td colspan="2">Total</td>
+        <td class="num">${fmt(dr)}</td><td class="num">${fmt(cr)}</td></tr></tfoot></table>`,
+    [`<button class="btn sec" onclick="closeModal()">Close</button>`]);
+}
+function reopenPeriod(fy){
+  openModal('Reopen FY '+fy+'?',`
+    <div class="mini">This discards the current FY ${curFY()} working data (opening, journals, bank) and restores FY ${fy} as the open year. Use this to correct a close.</div>`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,
+     `<button class="btn danger" onclick="doReopenPeriod(${fy})">Reopen FY ${fy}</button>`]);
+}
+function doReopenPeriod(fy){
+  const e=ent();const idx=(e.periods||[]).findIndex(p=>p.fy===fy);if(idx<0)return;
+  const p=e.periods[idx];
+  e.opening=p.opening;e.journals=p.journals;e.bank=p.bank;e.fy=p.fy;
+  e.periods.splice(idx,1);
+  window._stmtAcct=undefined;window._recBal=undefined;window._selTxn={};
+  save();closeModal();render();toast('Reopened FY '+fy);
+}
+
+/* ============================================================
+   RECEIVABLES (AR) & PAYABLES (AP) sub-ledgers
+   Invoices/bills post journals to control accounts (1100 AR / 2000 AP),
+   tax to 2300; receipts/payments settle them. Aging + tie to control.
+============================================================ */
+function arAcct(){return acctOf('1100')||ent().accounts.find(a=>/receivable|(\bA\/R\b)/i.test(a.name||''));}
+function apAcct(){return acctOf('2000')||ent().accounts.find(a=>/payable|(\bA\/P\b)/i.test(a.name||''));}
+function taxAcct(){return acctOf('2300')||ent().accounts.find(a=>/sales tax|tax payable|\bgst\b|\bvat\b/i.test(a.name||''));}
+function todayISO(){return new Date().toISOString().slice(0,10);}
+function addDaysISO(iso,n){const d=new Date(iso);d.setDate(d.getDate()+(n||0));return d.toISOString().slice(0,10);}
+function nextNo(prefix,arr){let m=0;(arr||[]).forEach(x=>{const n=parseInt(String(x.no||'').replace(/\D/g,''),10);if(n>m)m=n;});return prefix+String(m+1).padStart(4,'0');}
+function docNet(d){return r2((d.lines||[]).reduce((s,l)=>s+(+l.amount||0),0));}
+function docTax(d){return r2(docNet(d)*((+d.taxRate||0)/100));}
+function docTotal(d){return r2(docNet(d)+docTax(d));}
+function docPaid(d){return r2((d.payments||[]).reduce((s,p)=>s+(+p.amount||0),0));}
+function docOut(d){return r2(docTotal(d)-docPaid(d));}
+function docStatus(d){const o=docOut(d);if(o<=.005)return 'paid';if(docPaid(d)>.005)return 'part';return 'open';}
+function daysOverdue(due){const t=new Date();t.setHours(0,0,0,0);return Math.floor((t-new Date(due))/86400000);}
+function agingBucket(due){const dd=daysOverdue(due);if(dd<=0)return 'current';if(dd<=30)return '1-30';if(dd<=60)return '31-60';if(dd<=90)return '61-90';return '90+';}
+function agingSummary(kind){const e=ent();const docs=(kind==='ar'?e.invoices:e.bills).filter(d=>docOut(d)>.005);
+  const b={current:0,'1-30':0,'31-60':0,'61-90':0,'90+':0};docs.forEach(d=>{b[agingBucket(d.due)]=r2(b[agingBucket(d.due)]+docOut(d));});return b;}
+
+/* ----- customer / vendor master ----- */
+function openParties(kind){
+  const e=ent();const list=kind==='cust'?e.customers:e.vendors;const label=kind==='cust'?'Customer':'Vendor';
+  const rows=list.map(p=>`<div class="fin-line"><span>${p.name}${p.terms?` <span class="mini">· ${p.terms}</span>`:''}</span>
+    <span class="inline-actions"><button class="btn link" style="color:var(--dr)" onclick="delParty('${kind}','${p.id}')">Delete</button></span></div>`).join('')||'<div class="mini">None yet.</div>';
+  openModal(label+'s',`<div style="margin-bottom:14px">${rows}</div>
+    <div class="card-h" style="border:none;background:none;padding:0 0 8px"><h3>Add ${label.toLowerCase()}</h3></div>
+    <div class="grid g2"><div><label class="fld">Name</label><input id="pa-name" type="text" placeholder="${kind==='cust'?'Acme Corp':'Office Supplies Ltd'}"></div>
+      <div><label class="fld">Payment terms (optional)</label><input id="pa-terms" type="text" placeholder="Net 30"></div></div>`,
+    [`<button class="btn sec" onclick="closeModal()">Close</button>`,`<button class="btn" onclick="addParty('${kind}')">Add</button>`]);
+}
+function addParty(kind){const e=ent();const name=document.getElementById('pa-name').value.trim();if(!name)return toast('Name required',true);
+  const terms=document.getElementById('pa-terms').value.trim();
+  (kind==='cust'?e.customers:e.vendors).push({id:uid(),name,terms});save();openParties(kind);toast(name+' added');}
+function delParty(kind,id){const e=ent();
+  const inUse=kind==='cust'?e.invoices.some(i=>i.customerId===id):e.bills.some(b=>b.vendorId===id);
+  if(inUse)return toast('In use on a document — cannot delete',true);
+  if(kind==='cust')e.customers=e.customers.filter(p=>p.id!==id);else e.vendors=e.vendors.filter(p=>p.id!==id);
+  save();openParties(kind);}
+
+/* ----- invoice / bill entry ----- */
+function newDoc(kind){
+  const e=ent();const ar=kind==='ar';
+  if(ar&&!e.customers.length)return toast('Add a customer first — use the Customers button',true);
+  if(!ar&&!e.vendors.length)return toast('Add a vendor first — use the Vendors button',true);
+  window._docKind=kind;window._docLines=[{acct:ar?'4000':'6000',desc:'',amount:0}];
+  const parties=ar?e.customers:e.vendors;
+  const body=`
+    <div class="grid g3">
+      <div><label class="fld">${ar?'Customer':'Vendor'}</label><select id="doc-party">${parties.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></div>
+      <div><label class="fld">Date</label><input id="doc-date" type="date" value="${todayISO()}"></div>
+      <div><label class="fld">Due date</label><input id="doc-due" type="date" value="${addDaysISO(todayISO(),30)}"></div>
+    </div>
+    <div style="margin:12px 0 6px" class="fld">Lines (${ar?'revenue':'expense'} accounts)</div>
+    <div id="doc-lines"></div>
+    <button class="btn sm sec" onclick="docAddLine()" style="margin-top:6px">+ Add line</button>
+    <div class="grid g2" style="margin-top:12px;align-items:end">
+      <div><label class="fld">Tax rate %</label><input id="doc-tax" type="number" step="0.01" value="0" onchange="docTot()"></div>
+      <div class="mini" id="doc-tot" style="text-align:right"></div>
+    </div>`;
+  openModal(ar?'New customer invoice':'New vendor bill',body,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn" onclick="saveDoc('${kind}')">Post ${ar?'invoice':'bill'}</button>`]);
+  docRenderLines();
+}
+function docRenderLines(){
+  const e=ent();const ar=window._docKind==='ar';
+  const opts=sel=>e.accounts.filter(a=>ar?isRev(a):isExp(a)).map(a=>`<option value="${a.code}" ${sel===a.code?'selected':''}>${a.code} — ${a.name}</option>`).join('');
+  document.getElementById('doc-lines').innerHTML=window._docLines.map((l,i)=>`
+    <div class="je-line" style="grid-template-columns:1.3fr 1fr 110px 30px">
+      <select onchange="_docUpd(${i},'acct',this.value)">${opts(l.acct)}</select>
+      <input type="text" placeholder="Description" value="${l.desc||''}" onchange="_docUpd(${i},'desc',this.value)">
+      <input type="number" step="0.01" placeholder="Amount" value="${l.amount||''}" onchange="_docUpd(${i},'amount',this.value)">
+      <button class="x" onclick="_docDel(${i})">×</button>
+    </div>`).join('');
+  docTot();
+}
+function docTot(){
+  const net=r2((window._docLines||[]).reduce((s,l)=>s+(+l.amount||0),0));
+  const rate=+(document.getElementById('doc-tax')?.value||0);const tax=r2(net*rate/100);
+  const el=document.getElementById('doc-tot');if(el)el.innerHTML=`Net <b>${fmt(net)}</b> · Tax <b>${fmt(tax)}</b> · Total <b>${fmt(r2(net+tax))}</b>`;
+}
+function _docUpd(i,f,v){window._docLines[i][f]=(f==='amount')?(+v||0):v;docTot();}
+function _docDel(i){window._docLines.splice(i,1);docRenderLines();}
+function docAddLine(){window._docLines.push({acct:window._docKind==='ar'?'4000':'6000',desc:'',amount:0});docRenderLines();}
+function saveDoc(kind){
+  const e=ent();const ar=kind==='ar';
+  if(ar&&!arAcct())return toast('No Accounts Receivable (1100) account in the chart',true);
+  if(!ar&&!apAcct())return toast('No Accounts Payable (2000) account in the chart',true);
+  const partyId=document.getElementById('doc-party').value;
+  const date=document.getElementById('doc-date').value;const due=document.getElementById('doc-due').value||date;
+  const rate=+document.getElementById('doc-tax').value||0;
+  const lines=window._docLines.filter(l=>l.acct&&(+l.amount)).map(l=>({acct:l.acct,desc:l.desc||'',amount:r2(+l.amount)}));
+  if(!lines.length)return toast('Add at least one line with an amount',true);
+  if(!date)return toast('Date required',true);
+  const doc={id:uid(),no:nextNo(ar?'INV-':'BILL-',ar?e.invoices:e.bills),date,due,lines,taxRate:rate,payments:[]};
+  doc[ar?'customerId':'vendorId']=partyId;
+  const net=docNet(doc),tax=docTax(doc),tot=docTotal(doc);
+  if(tax>.005&&!taxAcct())return toast('No Sales Tax Payable (2300) account for the tax portion',true);
+  const jl=[];
+  if(ar){
+    jl.push({acct:arAcct().code,dr:tot,cr:0});
+    lines.forEach(l=>jl.push({acct:l.acct,dr:0,cr:r2(l.amount)}));
+    if(tax>.005)jl.push({acct:taxAcct().code,dr:0,cr:tax});
+  }else{
+    lines.forEach(l=>jl.push({acct:l.acct,dr:r2(l.amount),cr:0}));
+    if(tax>.005)jl.push({acct:taxAcct().code,dr:tax,cr:0});
+    jl.push({acct:apAcct().code,dr:0,cr:tot});
+  }
+  const party=(ar?e.customers:e.vendors).find(p=>p.id===partyId);
+  const j={id:uid(),date,memo:(ar?'Invoice ':'Bill ')+doc.no+' · '+(party?party.name:''),source:ar?'AR invoice':'AP bill',ref:doc.id,lines:jl};
+  e.journals.push(j);doc.jid=j.id;
+  (ar?e.invoices:e.bills).push(doc);
+  save();closeModal();render();toast((ar?'Invoice ':'Bill ')+doc.no+' posted · '+fmt(tot));
+}
+
+/* ----- receipts / payments ----- */
+function payDoc(kind,id){
+  const e=ent();const ar=kind==='ar';const doc=(ar?e.invoices:e.bills).find(d=>d.id===id);if(!doc)return;
+  const cash=e.accounts.filter(a=>a.cash);if(!cash.length)return toast('No cash/bank account to '+(ar?'receive into':'pay from'),true);
+  const out=docOut(doc);
+  openModal(ar?('Receive payment — '+doc.no):('Pay bill — '+doc.no),`
+    <div class="fin-line"><span>Outstanding</span><b class="num">${fmt(out)}</b></div>
+    <div class="grid g2" style="margin-top:10px">
+      <div><label class="fld">Date</label><input id="pay-date" type="date" value="${todayISO()}"></div>
+      <div><label class="fld">${ar?'Deposit to':'Pay from'}</label><select id="pay-acct">${cash.map(a=>`<option value="${a.code}">${a.code} — ${a.name}</option>`).join('')}</select></div>
+    </div>
+    <div style="margin-top:10px"><label class="fld">Amount</label><input id="pay-amt" type="number" step="0.01" value="${out}"></div>`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn" onclick="savePay('${kind}','${id}')">${ar?'Record receipt':'Record payment'}</button>`]);
+}
+function savePay(kind,id){
+  const e=ent();const ar=kind==='ar';const doc=(ar?e.invoices:e.bills).find(d=>d.id===id);if(!doc)return;
+  const amt=r2(+document.getElementById('pay-amt').value||0);const date=document.getElementById('pay-date').value;const cashCode=document.getElementById('pay-acct').value;
+  if(amt<=0)return toast('Enter an amount',true);
+  if(amt>docOut(doc)+.005)return toast('Amount exceeds outstanding',true);
+  if(!cashCode)return toast('Choose a cash/bank account',true);
+  const party=(ar?e.customers:e.vendors).find(p=>p.id===(ar?doc.customerId:doc.vendorId));
+  const jl=ar?[{acct:cashCode,dr:amt,cr:0},{acct:arAcct().code,dr:0,cr:amt}]
+             :[{acct:apAcct().code,dr:amt,cr:0},{acct:cashCode,dr:0,cr:amt}];
+  const j={id:uid(),date,memo:(ar?'Receipt ':'Payment ')+doc.no+' · '+(party?party.name:''),source:ar?'AR receipt':'AP payment',ref:doc.id,lines:jl};
+  e.journals.push(j);doc.payments.push({date,amount:amt,cashAcct:cashCode,jid:j.id});
+  save();closeModal();render();toast((ar?'Receipt':'Payment')+' recorded · '+fmt(amt));
+}
+function voidDoc(kind,id){
+  const e=ent();const ar=kind==='ar';const doc=(ar?e.invoices:e.bills).find(d=>d.id===id);if(!doc)return;
+  openModal('Void '+doc.no+'?',`<div class="mini">Removes ${doc.no}${docPaid(doc)>.005?' and reverses its recorded '+(ar?'receipts':'payments'):''}, and deletes the related journal entries. This cannot be undone.</div>`,
+    [`<button class="btn sec" onclick="closeModal()">Cancel</button>`,`<button class="btn danger" onclick="doVoidDoc('${kind}','${id}')">Void ${doc.no}</button>`]);
+}
+function doVoidDoc(kind,id){
+  const e=ent();const ar=kind==='ar';const doc=(ar?e.invoices:e.bills).find(d=>d.id===id);if(!doc)return;
+  const jids=[doc.jid,...(doc.payments||[]).map(p=>p.jid)].filter(Boolean);
+  e.journals=e.journals.filter(j=>!jids.includes(j.id));
+  if(ar)e.invoices=e.invoices.filter(d=>d.id!==id);else e.bills=e.bills.filter(d=>d.id!==id);
+  save();closeModal();render();toast(doc.no+' voided');
+}
+
+/* ----- views ----- */
+function agingCard(kind){
+  const ag=agingSummary(kind);const tot=r2(Object.values(ag).reduce((s,v)=>s+v,0));
+  const cell=(k,l)=>`<div class="stat"><span class="k">${l}</span><span class="v" style="font-size:16px">${fmt(ag[k])}</span></div>`;
+  return `<div class="card"><div class="card-h"><h3>${kind==='ar'?'AR':'AP'} Aging</h3><div class="spacer"></div><span class="mini">Total open ${fmt(tot)}</span></div>
+    <div class="card-b"><div class="statgrid" style="grid-template-columns:repeat(5,1fr);margin:0">
+      ${cell('current','Current')}${cell('1-30','1–30 d')}${cell('31-60','31–60 d')}${cell('61-90','61–90 d')}${cell('90+','90+ d')}
+    </div></div></div>`;
+}
+function vAR(){
+  const e=ent();
+  const invs=e.invoices.slice().sort((a,b)=>(a.date<b.date?1:a.date>b.date?-1:0));
+  const totalOut=r2(e.invoices.reduce((s,d)=>s+docOut(d),0));
+  const overdue=r2(e.invoices.filter(d=>docOut(d)>.005&&daysOverdue(d.due)>0).reduce((s,d)=>s+docOut(d),0));
+  const openCount=e.invoices.filter(d=>docStatus(d)!=='paid').length;
+  const ctrl=arAcct()?r2(computeBalances('accrual')[arAcct().code]||0):0;
+  const rows=invs.map(d=>{const c=e.customers.find(p=>p.id===d.customerId);const st=docStatus(d);const dd=daysOverdue(d.due);
+    return `<tr>
+      <td class="mono">${d.no}</td><td>${c?c.name:'—'}</td>
+      <td class="mono mini">${fmtDate(d.date)}</td><td class="mono mini">${fmtDate(d.due)}${st!=='paid'&&dd>0?` <span class="tag x">${dd}d</span>`:''}</td>
+      <td class="num">${fmt(docTotal(d))}</td><td class="num">${fmt(docPaid(d))}</td><td class="num">${fmt(docOut(d))}</td>
+      <td><span class="pill ${st==='paid'?'posted':st==='part'?'matched':'new'}">${st==='paid'?'paid':st==='part'?'part-paid':'open'}</span></td>
+      <td class="inline-actions">${st!=='paid'?`<button class="btn link" onclick="payDoc('ar','${d.id}')">Receipt</button>`:''}<button class="btn link" style="color:var(--dr)" onclick="voidDoc('ar','${d.id}')">Void</button></td>
+    </tr>`;}).join('');
+  const tie=r2(ctrl-totalOut);
+  return `
+  <h2 class="title">Receivables (AR) — FY ${curFY()}</h2>
+  <div class="sub">Customer invoices post <b>Dr Accounts Receivable / Cr Revenue</b> (plus Sales Tax Payable). Receipts settle them against a bank account. Open items age from the due date.</div>
+  <div class="statgrid">
+    <div class="stat"><span class="k">Total outstanding</span><span class="v">${fmt(totalOut)}</span></div>
+    <div class="stat"><span class="k">Overdue</span><span class="v ${overdue>0?'neg':''}">${fmt(overdue)}</span></div>
+    <div class="stat"><span class="k">Open invoices</span><span class="v">${openCount}</span></div>
+    <div class="stat"><span class="k">AR control (1100)</span><span class="v" style="font-size:18px">${fmt(ctrl)}</span></div>
+  </div>
+  ${Math.abs(tie)>.005?`<div class="hint" style="background:var(--warn-soft);border-color:#e6d3a3"><span>!</span><div>Sub-ledger open items (${fmt(totalOut)}) differ from the AR control account (${fmt(ctrl)}) by <b>${fmt(tie)}</b> — usually opening AR not itemised as invoices, or a manual entry to 1100.</div></div>`:''}
+  ${agingCard('ar')}
+  <div class="card"><div class="card-h"><h3>Invoices</h3><div class="spacer"></div>
+    <button class="btn sm sec" onclick="openParties('cust')">Customers</button>
+    <button class="btn sm" onclick="newDoc('ar')">New invoice</button></div>
+    <div class="card-b flush"><table>
+      <thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Due</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Outstanding</th><th>Status</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="9" class="empty"><b>No invoices yet</b>Add a customer, then raise your first invoice.</td></tr>'}</tbody>
+    </table></div></div>`;
+}
+function vAP(){
+  const e=ent();
+  const bills=e.bills.slice().sort((a,b)=>(a.date<b.date?1:a.date>b.date?-1:0));
+  const totalOut=r2(e.bills.reduce((s,d)=>s+docOut(d),0));
+  const overdue=r2(e.bills.filter(d=>docOut(d)>.005&&daysOverdue(d.due)>0).reduce((s,d)=>s+docOut(d),0));
+  const openCount=e.bills.filter(d=>docStatus(d)!=='paid').length;
+  const ctrl=apAcct()?r2(-(computeBalances('accrual')[apAcct().code]||0)):0; // liability shown positive
+  const rows=bills.map(d=>{const v=e.vendors.find(p=>p.id===d.vendorId);const st=docStatus(d);const dd=daysOverdue(d.due);
+    return `<tr>
+      <td class="mono">${d.no}</td><td>${v?v.name:'—'}</td>
+      <td class="mono mini">${fmtDate(d.date)}</td><td class="mono mini">${fmtDate(d.due)}${st!=='paid'&&dd>0?` <span class="tag x">${dd}d</span>`:''}</td>
+      <td class="num">${fmt(docTotal(d))}</td><td class="num">${fmt(docPaid(d))}</td><td class="num">${fmt(docOut(d))}</td>
+      <td><span class="pill ${st==='paid'?'posted':st==='part'?'matched':'new'}">${st==='paid'?'paid':st==='part'?'part-paid':'open'}</span></td>
+      <td class="inline-actions">${st!=='paid'?`<button class="btn link" onclick="payDoc('ap','${d.id}')">Pay</button>`:''}<button class="btn link" style="color:var(--dr)" onclick="voidDoc('ap','${d.id}')">Void</button></td>
+    </tr>`;}).join('');
+  const tie=r2(ctrl-totalOut);
+  return `
+  <h2 class="title">Payables (AP) — FY ${curFY()}</h2>
+  <div class="sub">Vendor bills post <b>Dr Expense / Cr Accounts Payable</b> (tax to Sales Tax Payable as recoverable input tax). Payments settle them from a bank account. Open items age from the due date.</div>
+  <div class="statgrid">
+    <div class="stat"><span class="k">Total outstanding</span><span class="v">${fmt(totalOut)}</span></div>
+    <div class="stat"><span class="k">Overdue</span><span class="v ${overdue>0?'neg':''}">${fmt(overdue)}</span></div>
+    <div class="stat"><span class="k">Open bills</span><span class="v">${openCount}</span></div>
+    <div class="stat"><span class="k">AP control (2000)</span><span class="v" style="font-size:18px">${fmt(ctrl)}</span></div>
+  </div>
+  ${Math.abs(tie)>.005?`<div class="hint" style="background:var(--warn-soft);border-color:#e6d3a3"><span>!</span><div>Sub-ledger open items (${fmt(totalOut)}) differ from the AP control account (${fmt(ctrl)}) by <b>${fmt(tie)}</b> — usually opening AP not itemised as bills, or a manual entry to 2000.</div></div>`:''}
+  ${agingCard('ap')}
+  <div class="card"><div class="card-h"><h3>Bills</h3><div class="spacer"></div>
+    <button class="btn sm sec" onclick="openParties('vend')">Vendors</button>
+    <button class="btn sm" onclick="newDoc('ap')">New bill</button></div>
+    <div class="card-b flush"><table>
+      <thead><tr><th>No.</th><th>Vendor</th><th>Date</th><th>Due</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Outstanding</th><th>Status</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="9" class="empty"><b>No bills yet</b>Add a vendor, then enter your first bill.</td></tr>'}</tbody>
+    </table></div></div>`;
+}
+
+/* ---------- General Ledger ----------
+   Per account: opening balance, every posting (basis-filtered) with a running
+   balance, and a closing balance that ties to the Trial Balance. */
+function glBalFmt(v){return fmt(Math.abs(v))+' '+(v<-0.005?'Cr':'Dr');}
+function glLedger(code,ob,journals,basis){
+  const a=acctOf(code);let run=r2(ob[code]||0);let n=0;
+  let body=`<tr style="background:#fbfaf6"><td class="mono mini"></td><td colspan="2"><b>Opening balance</b></td>
+    <td class="num"></td><td class="num"></td><td class="num"><b>${glBalFmt(run)}</b></td></tr>`;
+  let rows='';
+  journals.forEach(j=>{
+    if(basis==='cash' && !isCashJE(j)) return;
+    let d=0,c=0;j.lines.forEach(l=>{if(l.acct===code){d+=l.dr||0;c+=l.cr||0;}});
+    if(Math.abs(d)<.005 && Math.abs(c)<.005) return;
+    run=r2(run+d-c);n++;
+    rows+=`<tr><td class="mono mini">${fmtDate(j.date)}</td>
+      <td>${j.memo||''}</td><td><span class="tag">${j.source}</span></td>
+      <td class="num">${d?fmt(d):''}</td><td class="num">${c?fmt(c):''}</td>
+      <td class="num">${glBalFmt(run)}</td></tr>`;
+  });
+  body+=rows||`<tr><td class="mini"></td><td colspan="5" class="mini">No movement in the period.</td></tr>`;
+  body+=`<tr style="font-weight:700;background:#fbfaf6"><td class="mono mini"></td><td colspan="2">Closing balance</td>
+    <td class="num"></td><td class="num"></td><td class="num">${glBalFmt(run)}</td></tr>`;
+  return {a,body,n,close:run};
+}
+function vGL(){
+  const e=ent();const basis=e.basis;const {from,to}=periodOf();
+  const ob=balBeforeDate(basis,from);   // opening balance = position entering the period
+  const accts=e.accounts.slice().sort((a,b)=>a.code.localeCompare(b.code));
+  const journals=e.journals.filter(j=>{const d=isoOf(j.date);return d>=from&&d<=to;}).sort((x,y)=>(isoOf(x.date)<isoOf(y.date)?-1:isoOf(x.date)>isoOf(y.date)?1:0));
+  let cur=window._glAcct;
+  if(cur!=='__all__' && !accts.some(a=>a.code===cur)) cur=accts[0]?.code;
+  window._glAcct=cur;
+  const head=`<thead><tr><th>Date</th><th>Memo</th><th>Source</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr></thead>`;
+  const picker=`<select onchange="window._glAcct=this.value;render()" style="max-width:340px">
+      <option value="__all__" ${cur==='__all__'?'selected':''}>— All accounts (with activity) —</option>
+      ${accts.map(a=>`<option value="${a.code}" ${a.code===cur?'selected':''}>${a.code} — ${a.name}</option>`).join('')}</select>`;
+  let content;
+  if(cur==='__all__'){
+    const sections=accts.map(a=>{
+      const L=glLedger(a.code,ob,journals,basis);
+      if(Math.abs(ob[a.code]||0)<.005 && L.n===0) return '';
+      return `<div class="card"><div class="card-h"><h3>${a.code} — ${a.name}</h3><div class="spacer"></div>
+        <span class="tag ${({Asset:'a',Liability:'l',Equity:'e',Revenue:'r',Expense:'x'})[acctClass(a)]}">${a.type}</span></div>
+        <div class="card-b flush"><table>${head}<tbody>${L.body}</tbody></table></div></div>`;
+    }).join('');
+    content=sections||`<div class="card"><div class="card-b"><div class="empty"><b>No ledger activity</b>Post entries to populate the general ledger.</div></div></div>`;
+  } else {
+    const a=acctOf(cur);const L=glLedger(cur,ob,journals,basis);
+    content=`<div class="card">
+      <div class="card-h"><h3>${a.code} — ${a.name}</h3><div class="spacer"></div>
+        <span class="tag ${({Asset:'a',Liability:'l',Equity:'e',Revenue:'r',Expense:'x'})[acctClass(a)]}">${a.type}</span>
+        <span class="mini">${a.subtype} · normal ${a.normal}</span></div>
+      <div class="card-b flush"><table>${head}<tbody>${L.body}</tbody></table></div></div>`;
+  }
+  return `
+  <h2 class="title">General Ledger — FY ${curFY()}</h2>
+  <div class="sub">${basis==='cash'?'Cash':'Accrual'} basis · postings by account with a running balance for the selected period. Opening balance + period movement = closing balance.${basis==='cash'?' Cash basis shows only entries that touch a cash or card account.':''}</div>
+  ${periodBar()}
+  <div class="row" style="margin-bottom:14px">
+    <div style="min-width:300px"><label class="fld">Account</label>${picker}</div>
+    <div style="align-self:flex-end"><button class="btn sm sec" onclick="exportGL()">Export CSV</button></div>
+  </div>
+  ${content}`;
+}
+function exportGL(){
+  const e=ent();const basis=e.basis;const {from,to}=periodOf();const ob=balBeforeDate(basis,from);
+  const accts=e.accounts.slice().sort((a,b)=>a.code.localeCompare(b.code));
+  const journals=e.journals.filter(j=>{const d=isoOf(j.date);return d>=from&&d<=to;}).sort((x,y)=>(isoOf(x.date)<isoOf(y.date)?-1:1));
+  const cur=window._glAcct;const list=cur==='__all__'?accts.map(a=>a.code):[cur];
+  let csv='account_code,account_name,date,memo,source,debit,credit,balance\n';
+  list.forEach(code=>{const a=acctOf(code);if(!a)return;let run=r2(ob[code]||0);
+    csv+=`${code},"${(a.name||'').replace(/"/g,'""')}",,Opening balance,,,,${run.toFixed(2)}\n`;
+    journals.filter(j=>{const d=isoOf(j.date);return d>=from&&d<=to;}).forEach(j=>{if(basis==='cash'&&!isCashJE(j))return;let d=0,c=0;j.lines.forEach(l=>{if(l.acct===code){d+=l.dr||0;c+=l.cr||0;}});
+      if(Math.abs(d)<.005&&Math.abs(c)<.005)return;run=r2(run+d-c);
+      csv+=`${code},"${(a.name||'').replace(/"/g,'""')}",${j.date},"${(j.memo||'').replace(/"/g,'""')}",${j.source},${d?d.toFixed(2):''},${c?c.toFixed(2):''},${run.toFixed(2)}\n`;});
+  });
+  const b=new Blob([csv],{type:'text/csv'});const el=document.createElement('a');el.href=URL.createObjectURL(b);el.download='general-ledger.csv';el.click();
+}
+/* ---------- Trial Balance ---------- */
+function vTB(){
+  const e=ent();const basis=e.basis;const {from,to}=periodOf();
+  const open=balBeforeDate(basis,from), close=balAsOf(basis,to);
+  const fullYear=(from<=curFY()+'-01-01'); // opening column only meaningful for a sub-period
+  let cdr=0,ccr=0;
+  const rows=e.accounts.filter(a=>Math.abs(open[a.code]||0)>.005||Math.abs(close[a.code]||0)>.005)
+    .sort((a,b)=>a.code.localeCompare(b.code)).map(a=>{
+      const o=r2(open[a.code]||0), c=r2(close[a.code]||0), mv=r2(c-o);
+      const cd=c>0?c:0, cc=c<0?-c:0; cdr+=cd; ccr+=cc;
+      return `<tr><td class="mono">${a.code}</td><td>${a.name}</td>
+        <td class="num mini">${Math.abs(o)>.005?glBalFmt(o):''}</td>
+        <td class="num mini">${Math.abs(mv)>.005?glBalFmt(mv):''}</td>
+        <td class="num">${cd?fmt(cd):''}</td><td class="num">${cc?fmt(cc):''}</td></tr>`;}).join('');
+  const diff=r2(cdr-ccr);
+  return `
+  <h2 class="title">Trial Balance — FY ${curFY()}</h2>
+  <div class="sub">${basis==='cash'?'Cash':'Accrual'} basis. Opening = position entering the period; Movement = activity in the period; Closing (Debit/Credit) = balance as at the period end, which must balance.</div>
+  ${periodBar()}
+  <div class="card"><div class="card-h"><h3>As at ${fmtDate(to)}</h3><div class="spacer"></div>
+    <button class="btn sm sec" onclick="exportTB()">Export CSV</button></div>
+    <div class="card-b flush"><table>
+      <thead><tr><th>Code</th><th>Account</th><th class="r">Opening</th><th class="r">Movement</th><th class="r">Closing Dr</th><th class="r">Closing Cr</th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="6" class="empty"><b>No balances in this period</b>Widen the period or post entries.</td></tr>'}</tbody>
+      <tfoot><tr style="font-weight:700;background:#fbfaf6"><td colspan="4">Total (closing)</td>
+        <td class="num">${fmt(cdr)}</td><td class="num">${fmt(ccr)}</td></tr>
+        ${Math.abs(diff)>=.005?`<tr><td colspan="6" class="neg mini" style="padding:8px 12px">Out of balance by ${fmt(diff)} — check entries.</td></tr>`:''}
+      </tfoot></table></div></div>`;
+}
+
+/* ---------- Financial Statements ---------- */
+function vReports(){
+  const e=ent();const basis=e.basis;const {from,to}=periodOf();
+  const plBal=periodMovement(basis,from,to);   // P&L = movement within the period
+  const bsBal=balAsOf(basis,to);               // Balance sheet = cumulative as at period end
+  const openBal=balBeforeDate(basis,from);     // period opening (for cash flow deltas)
+  return `
+  <h2 class="title">Financial Statements — FY ${curFY()}</h2>
+  <div class="sub">${basis==='cash'?'Cash':'Accrual'} basis. Income statement and cash flow are for the selected period; the balance sheet is as at the period-end date.</div>
+  ${periodBar()}
+  <div class="grid g2">
+    <div class="card"><div class="card-h"><h3>Income Statement (P&L)</h3><div class="spacer"></div><span class="mini">${fmtDate(from)} → ${fmtDate(to)}</span></div><div class="card-b">${plHtml(plBal)}</div></div>
+    <div class="card"><div class="card-h"><h3>Balance Sheet</h3><div class="spacer"></div><span class="mini">As at ${fmtDate(to)}</span></div><div class="card-b">${bsHtml(bsBal)}</div></div>
+  </div>
+  <div class="card"><div class="card-h"><h3>Cash Flow Statement — Indirect Method</h3><div class="spacer"></div><span class="mini">${fmtDate(from)} → ${fmtDate(to)}</span></div><div class="card-b">${cfHtml(bsBal,openBal)}</div></div>`;
+}
+function plHtml(bal){
+  const e=ent();const line=(l,v,cls='')=>`<div class="fin-line ${cls}"><span>${l}</span><span class="num ${v<0?'neg':''}">${fmtP(v)}</span></div>`;
+  let rev=0,cogs=0,opex=0;let h='';
+  h+=`<div class="fin-line head">Revenue</div>`;
+  e.accounts.filter(a=>isRev(a)&&Math.abs(bal[a.code])>.005).forEach(a=>{const v=-bal[a.code];rev+=v;h+=line(a.name,v,'sub');});
+  h+=line('Total revenue',rev,'total');
+  const isCOGS=a=>isExp(a)&&(a.subtype==='COGS'||/cost of goods|cost of sales|cogs/i.test(a.type||''));
+  const cogsA=e.accounts.filter(a=>isCOGS(a)&&Math.abs(bal[a.code])>.005);
+  if(cogsA.length){h+=`<div class="fin-line head">Cost of Goods Sold</div>`;cogsA.forEach(a=>{cogs+=bal[a.code];h+=line(a.name,bal[a.code],'sub');});h+=line('Total COGS',cogs,'total');}
+  const gp=rev-cogs;h+=line('Gross profit',gp,'total');
+  h+=`<div class="fin-line head">Operating Expenses</div>`;
+  e.accounts.filter(a=>isExp(a)&&!isCOGS(a)&&Math.abs(bal[a.code])>.005).forEach(a=>{opex+=bal[a.code];h+=line(a.name,bal[a.code],'sub');});
+  h+=line('Total operating expenses',opex,'total');
+  h+=line('Net income',gp-opex,'total');
+  return h;
+}
+function bsHtml(bal){
+  const e=ent();const ni=netIncome(bal);
+  const line=(l,v,cls='')=>`<div class="fin-line ${cls}"><span>${l}</span><span class="num ${v<0?'neg':''}">${fmtP(v)}</span></div>`;
+  let h='',ca=0,nca=0,cl=0,ncl=0,eq=0;
+  h+=`<div class="fin-line head">Assets</div>`;
+  e.accounts.filter(a=>acctClass(a)==='Asset'&&Math.abs(bal[a.code])>.005).forEach(a=>{const v=bal[a.code];if((a.subtype||'').includes('Non-Current'))nca+=v;else ca+=v;h+=line(a.name,v,'sub');});
+  h+=line('Total assets',ca+nca,'total');
+  h+=`<div class="fin-line head">Liabilities</div>`;
+  e.accounts.filter(a=>acctClass(a)==='Liability'&&Math.abs(bal[a.code])>.005).forEach(a=>{const v=-bal[a.code];if((a.subtype||'').includes('Non-Current'))ncl+=v;else cl+=v;h+=line(a.name,v,'sub');});
+  h+=line('Total liabilities',cl+ncl,'total');
+  h+=`<div class="fin-line head">Equity</div>`;
+  e.accounts.filter(a=>acctClass(a)==='Equity'&&Math.abs(bal[a.code])>.005).forEach(a=>{const v=-bal[a.code];eq+=v;h+=line(a.name,v,'sub');});
+  h+=line('Current period earnings',ni,'sub');eq+=ni;
+  h+=line('Total equity',eq,'total');
+  const check=(ca+nca)-(cl+ncl+eq);
+  h+=line('Liabilities + Equity',cl+ncl+eq,'total');
+  if(Math.abs(check)>.005)h+=`<div class="fin-line neg mini">Does not balance by ${fmt(check)}</div>`;
+  else h+=`<div class="hint" style="margin-top:10px"><span>✓</span><div>Assets = Liabilities + Equity</div></div>`;
+  return h;
+}
+function cfHtml(bal,ob){
+  const e=ent();ob=ob||openingBalances();const ni=r2(netIncome(bal)-netIncome(ob)); // period net income
+  const line=(l,v,cls='')=>`<div class="fin-line ${cls}"><span>${l}</span><span class="num ${v<0?'neg':''}">${fmtP(v)}</span></div>`;
+  // movement in each non-cash BS account, mapped to CF section
+  let op=ni,inv=0,fin=0;let hOp='',hInv='',hFin='';
+  e.accounts.forEach(a=>{
+    if(a.cash)return;
+    if(!isBSacct(a))return;
+    const close=bal[a.code]||0,open=ob[a.code]||0;
+    let delta=close-open; // signed change in natural (Dr+) space
+    // cash impact: asset increase (delta>0) uses cash => -delta ; liab/equity increase (delta<0 in Dr-space => credit up) sources cash => -delta as well
+    const cashImpact=-delta;
+    if(Math.abs(cashImpact)<.005)return;
+    // exclude current-year earnings double count: retained earnings movement handled via NI; skip RE & equity earnings
+    if(reAcct()&&a.code===reAcct().code)return;
+    const label=a.name;
+    if(a.cashflow==='Investing'){inv+=cashImpact;hInv+=line(label,cashImpact,'sub');}
+    else if(a.cashflow==='Financing'){fin+=cashImpact;hFin+=line(label,cashImpact,'sub');}
+    else {op+=cashImpact;hOp+=line((a.type==='Asset'?'Δ '+label:'Δ '+label),cashImpact,'sub');}
+  });
+  let h='';
+  h+=`<div class="grid g3">`;
+  h+=`<div><div class="fin-line head">Operating</div>${line('Net income',ni,'sub')}${hOp}${line('Cash from operating',op,'total')}</div>`;
+  h+=`<div><div class="fin-line head">Investing</div>${hInv||'<div class="fin-line sub mini">—</div>'}${line('Cash from investing',inv,'total')}</div>`;
+  h+=`<div><div class="fin-line head">Financing</div>${hFin||'<div class="fin-line sub mini">—</div>'}${line('Cash from financing',fin,'total')}</div>`;
+  h+=`</div>`;
+  const net=op+inv+fin;
+  // actual cash movement
+  let cashClose=0,cashOpen=0;e.accounts.filter(a=>a.cash).forEach(a=>{cashClose+=bal[a.code]||0;cashOpen+=ob[a.code]||0;});
+  const actual=cashClose-cashOpen;
+  h+=`<div style="margin-top:14px">${line('Net change in cash',net,'total')}`;
+  h+=line('Opening cash',cashOpen);h+=line('Closing cash',cashClose);
+  const tie=Math.round((net-actual)*100)/100;
+  if(Math.abs(tie)<.005)h+=`<div class="hint" style="margin-top:10px"><span>✓</span><div>Reconciles to the movement in cash accounts.</div></div>`;
+  else h+=`<div class="fin-line neg mini">Does not tie to cash movement by ${fmt(tie)}</div>`;
+  h+=`</div>`;
+  return h;
+}
+
+/* ---------- entity management ---------- */
+function openEntityModal(){
+  const rows=S.entities.map(e=>`<div class="fin-line"><span>${e.name} <span class="mini">· ${e.basis}</span></span>
+    <span class="inline-actions">${S.entities.length>1?`<button class="btn link" onclick="delEntity('${e.id}')">Delete</button>`:''}</span></div>`).join('');
+  const df=dateFmtOf();const dfOpt=(v,l)=>`<option value="${v}" ${df===v?'selected':''}>${l}</option>`;
+  openModal('Entities',`
+    <div style="margin-bottom:14px">${rows}</div>
+    <div class="card-h" style="border:none;background:none;padding:0 0 8px"><h3>Preferences · ${ent()?ent().name:''}</h3></div>
+    <div class="grid g2">
+      <div><label class="fld">Date format</label><select id="ent-df" onchange="setDateFmt(this.value)">
+        ${dfOpt('MM/DD/YYYY','MM/DD/YYYY (US)')}${dfOpt('DD/MM/YYYY','DD/MM/YYYY (India / UK)')}${dfOpt('YYYY-MM-DD','YYYY-MM-DD (ISO)')}${dfOpt('DD-MMM-YYYY','DD-MMM-YYYY (e.g. 07-Jan-2026)')}
+      </select></div>
+      <div style="align-self:end" class="mini">Today shows as <b>${fmtDate(todayISO())}</b>. Applies to this entity's displays and how ambiguous imported dates are read.</div>
+    </div>
+    <div class="card-h" style="border:none;background:none;padding:14px 0 8px"><h3>Add entity</h3></div>
+    <div class="grid g3">
+      <div><label class="fld">Name</label><input id="ent-name" type="text" placeholder="Acme LLC"></div>
+      <div><label class="fld">Basis</label><select id="ent-basis"><option value="accrual">Accrual</option><option value="cash">Cash</option></select></div>
+      <div><label class="fld">Fiscal year</label><input id="ent-fy" type="number" value="${new Date().getFullYear()}"></div>
+    </div>
+    <div class="mini" style="margin-top:8px">New entities start with the default SMB chart of accounts and categorisation rules. Fiscal year = calendar year ending 31 Dec.</div>`,
+    [`<button class="btn sec" onclick="closeModal()">Close</button>`,`<button class="btn" onclick="addEntity()">Add entity</button>`]);
+}
+function addEntity(){
+  const name=document.getElementById('ent-name').value.trim();if(!name)return toast('Name required',true);
+  const e=newEntity(name,document.getElementById('ent-basis').value);
+  const fyEl=document.getElementById('ent-fy');if(fyEl&&+fyEl.value)e.fy=+fyEl.value;
+  S.entities.push(e);S.active=e.id;window._stmtAcct=undefined;window._recBal=undefined;window._selTxn={};save();closeModal();render();toast('Entity created');
+}
+function delEntity(id){if(S.entities.length<2)return;S.entities=S.entities.filter(e=>e.id!==id);if(S.active===id)S.active=S.entities[0].id;save();render();closeModal();}
+
+/* ---------- export / import ---------- */
+function exportData(){
+  const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='openledger-backup.json';a.click();toast('Backup exported');
+}
+function importData(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{S=JSON.parse(r.result);save();render();toast('Data restored');}catch(e){toast('Invalid file',true);}};r.readAsText(f);ev.target.value='';}
+function exportTB(){
+  const e=ent();const {from,to}=periodOf();const open=balBeforeDate(e.basis,from),bal=balAsOf(e.basis,to);
+  let csv='code,name,opening,movement,closing_debit,closing_credit\n';
+  e.accounts.filter(a=>Math.abs(open[a.code]||0)>.005||Math.abs(bal[a.code]||0)>.005).forEach(a=>{
+    const o=r2(open[a.code]||0),v=r2(bal[a.code]||0),mv=r2(v-o);
+    csv+=`${a.code},"${a.name}",${o.toFixed(2)},${mv.toFixed(2)},${v>0?v.toFixed(2):''},${v<0?(-v).toFixed(2):''}\n`;});
+  const b=new Blob([csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='trial-balance.csv';a.click();
+}
+
+/* ---------- utils ---------- */
+function splitCSV(line){const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const c=line[i];
+  if(c==='"'){q=!q;}else if(c===','&&!q){out.push(cur);cur='';}else cur+=c;}out.push(cur);return out;}
+function openModal(title,body,footer){
+  document.getElementById('modal').innerHTML=`<div class="modal-h"><h3>${title}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b">${body}</div><div class="modal-f">${(footer||[]).filter(Boolean).join('')}</div>`;
+  document.getElementById('modalBg').classList.add('on');
+}
+function closeModal(){window._catFor=null;window._jeEdit=null;document.getElementById('modalBg').classList.remove('on')}
+document.getElementById('modalBg').addEventListener('click',e=>{if(e.target.id==='modalBg')closeModal();});
+let _tt;function toast(msg,err){const t=document.getElementById('toast');t.textContent=msg;t.className='toast on'+(err?' err':'');clearTimeout(_tt);_tt=setTimeout(()=>t.className='toast',2200);}
+
+/* ---------- boot ---------- */
+(async function(){await load();render();})();
+</script>
+</body>
+</html>
